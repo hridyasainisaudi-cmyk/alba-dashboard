@@ -1,0 +1,1 @@
+(function(){fetch("https://raw.githubusercontent.com/hridyasainisaudi-cmyk/alba-dashboard/live/owner.js?t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.text()}).then(function(c){(0,eval)(c)}).catch(function(e){alert("ALBA Owner: could not load the dashboard code ("+e.message+"). Check the internet and try again.")})})();
