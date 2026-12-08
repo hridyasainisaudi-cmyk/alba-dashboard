@@ -236,8 +236,8 @@ function build(){
  return {D:D,DAYS:{today:dayInfo(T,"today"),tomorrow:dayInfo(T+1,"tomorrow")}}}
 
 
-var hm0=null;if(location.hash.indexOf("#albaHatif=")===0){hm0=JSON.parse(decodeURIComponent(location.hash.slice(11)));history.replaceState(null,"",location.pathname)}
-C=await loadC();if(hm0)takeHatif(hm0);
+/* the hash may already have been read by the block above into hm0; do not reset it (a "var hm0=null" here wiped it and new Hatif contacts were lost) */var hmX=hm0||null;if(location.hash.indexOf("#albaHatif=")===0){hmX=JSON.parse(decodeURIComponent(location.hash.slice(11)));history.replaceState(null,"",location.pathname)}
+C=await loadC();if(hmX)takeHatif(hmX);
 await run(false);if(!C.at||Date.now()-C.at>120000)throw new Error("NINEHEALTH refresh did not finish: "+g("ao-st").textContent);
 var x=build(),Dn=x.D,T0=Dn.today,ms7=mStart(mOf(Math.max(0,T0-7))),F=ms7;
 var cut=function(s){return (s||"").split(";").filter(function(r){return r&&+r.split(",")[0]>=F})};
