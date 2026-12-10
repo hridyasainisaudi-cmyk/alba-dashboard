@@ -211,11 +211,11 @@ function build(){
   /* 10 Dec (hridya rule 4): old patient = a file made BEFORE the first contact; same day -> compare clock time when both have it */
   var befC=function(fT,cT){cT=String(cT);var a=fT.slice(0,10),b=cT.slice(0,10);if(a!==b)return a<b;return fT.length>=16&&cT.length>=16&&fT.slice(0,16)<cT.slice(0,16)};
   var payBy={};Object.keys(C.pay||{}).forEach(function(m){C.pay[m].forEach(function(x){(payBy[x[0]]=payBy[x[0]]||[]).push([x[1],x[2]])})});
-  var fun=function(list,at,bv){var tot=list.length,dup=0,nph=0;
+  var fun=function(list,at,bv,noImp){var tot=list.length,dup=0,nph=0;
    /* 10 Dec (hridya): Bevatel = each phone once (first contact), bulk-import day kept and split into old/new by file date */
    if(1){var fst={};list.forEach(function(c){var ph=String(c[0]).replace(/\D/g,"").slice(-9);if(ph.length<9){nph++;return}if(!fst[ph]||String(c[1])<String(fst[ph][1]))fst[ph]=c});list=Object.keys(fst).map(function(k){return fst[k]});dup=tot-nph-list.length}
    var perDay={};list.forEach(function(c){var d=di(c[1]);perDay[d]=(perDay[d]||0)+1});
-   var imp={};if(!bv)Object.keys(perDay).forEach(function(d){if(perDay[d]>500)imp[d]=perDay[d]});
+   var imp={};if(!bv&&!noImp)Object.keys(perDay).forEach(function(d){if(perDay[d]>500)imp[d]=perDay[d]});
    var rowsF=[],existing={};
    list.forEach(function(c){var d=di(c[1]);if(imp[d])return;var ph=String(c[0]).replace(/\D/g,"").slice(-9);if(ph.length<9)return;var pl=byPh[ph]||[];
     if(pl.some(function(p){return befC(p[3],c[1])})){existing[d]=(existing[d]||0)+1;return}
@@ -228,7 +228,7 @@ function build(){
   if(C.hc)D.funnel=fun(C.hc,C.hcAt);if(C.bc)D.funnelB=fun(C.bc,C.bcAt,1);
   var allC=(C.hc||[]).concat(C.bc||[]),cDay={};(C.hc||[]).forEach(function(c){var d=di(c[1]);cDay[d]=(cDay[d]||0)+1});/* only the Hatif bulk import (12 Sep) is left out; the Bevatel 15 Apr import is split into old/new like other days */
   var firstC={},anyC={};allC.forEach(function(c){var ph=String(c[0]).replace(/\D/g,"").slice(-9);if(ph.length<9)return;var d=di(c[1]);anyC[ph]=1;if(cDay[d]>500)return;if(!firstC[ph]||String(c[1])<String(firstC[ph][1]))firstC[ph]=c});
-  var fx=fun(Object.keys(firstC).map(function(k){return firstC[k]}),Math.max(C.hcAt||0,C.bcAt||0));
+  var fx=fun(Object.keys(firstC).map(function(k){return firstC[k]}),Math.max(C.hcAt||0,C.bcAt||0),0,1);
   fx.uniq=Object.keys(anyC).length;fx.imports={};Object.keys(cDay).forEach(function(d){if(cDay[d]>500)fx.imports[d]=cDay[d]});D.funnelX=fx;
   var inF={};fx.rows.forEach(function(r){if(r[3])inF[r[3]]=1});var nf={};
   Object.keys(C.pts).forEach(function(id){var p=C.pts[id],d=di(p[1]);if(!(d>=0))return;var k;
