@@ -35,7 +35,7 @@ function loadXLSX(){return new Promise(function(ok,no){if(window.XLSX)return ok(
 function lists(){return new Promise(function(ok){var f=document.createElement("iframe");f.style.cssText="position:absolute;width:1px;height:1px;left:-9999px;top:0;border:0";f.src="/reports/services";document.body.appendChild(f);var t0=Date.now();var iv=setInterval(function(){var d=null;try{d=f.contentDocument}catch(e){}var ok2=d&&d.querySelectorAll("#select_services option").length>5&&d.querySelectorAll("#select_doctors option").length>2;if(ok2||Date.now()-t0>25000){clearInterval(iv);var c=document.createElement("div");if(d){["#select_doctors","#select_services"].forEach(function(q){var el=d.querySelector(q);if(el)c.appendChild(el.cloneNode(true))})}f.remove();ok(c)}},500)})}
 
 if(location.hash.indexOf("#albaHatif=")===0){try{var hm0=JSON.parse(decodeURIComponent(location.hash.slice(11)));history.replaceState(null,"",location.pathname);setTimeout(function w(){if(!C)return setTimeout(w,200);takeHatif(hm0)},0)}catch(e){}}
-if(location.hash.indexOf("#albaBevatel=")===0){try{var bm0=JSON.parse(decodeURIComponent(location.hash.slice(13)));history.replaceState(null,"",location.pathname);setTimeout(function w(){if(!C)return setTimeout(w,200);takeBevatel(bm0)},0)}catch(e){}}
+if(location.hash.indexOf("#albaBevatel=")===0){try{var bm0=JSON.parse(decodeURIComponent(location.hash.slice(13)));history.replaceState(null,"",location.pathname);0}catch(e){}}
 async function run(firstOpen){
  if(busy)return;busy=true;g("ao-rf").disabled=true;var t00=Date.now();PERF={};
  var tm=function(k){var t=Date.now();return function(){PERF[k]=Math.round((Date.now()-t)/100)/10}};
@@ -241,7 +241,8 @@ function build(){
 
 
 /* the hash may already have been read by the block above into hm0; do not reset it (a "var hm0=null" here wiped it and new Hatif contacts were lost) */var hmX=hm0||null;if(location.hash.indexOf("#albaHatif=")===0){hmX=JSON.parse(decodeURIComponent(location.hash.slice(11)));history.replaceState(null,"",location.pathname)}
-C=await loadC();if(hmX)takeHatif(hmX);
+var bmX=(typeof bm0!=="undefined"&&bm0)||null;if(location.hash.indexOf("#albaBevatel=")===0){bmX=JSON.parse(decodeURIComponent(location.hash.slice(13)));history.replaceState(null,"",location.pathname)}
+C=await loadC();if(hmX)takeHatif(hmX);if(bmX)takeBevatel(bmX);
 await run(false);if(!C.at||Date.now()-C.at>120000)throw new Error("NINEHEALTH refresh did not finish: "+g("ao-st").textContent);
 var x=build(),Dn=x.D,T0=Dn.today,ms7=mStart(mOf(Math.max(0,T0-7))),F=ms7;
 var cut=function(s){return (s||"").split(";").filter(function(r){return r&&+r.split(",")[0]>=F})};
@@ -250,6 +251,7 @@ var sl=function(Fu){if(!Fu)return null;return {pd:Fu.pd,existing:Fu.existing,imp
 var daily=C.perf&&C.perf.mode!=="today";
 var o={F:F,daily:daily,meta:{today:Dn.today,last:Dn.last,calLast:Dn.calLast,ms:Dn.ms,lms:Dn.lms,updated:Dn.updated,hcAt:Dn.hcAt},docs:Dn.docs,money:Dn.money.filter(function(r){return r[0]>=F}),cal:cut(Dn.cal).join(";"),sv:svr,sc:cut(Dn.sc).join(";"),nfx:Object.fromEntries(Object.entries(Dn.nfx||{}).filter(function(e){return +e[0]>=F})),nf:Object.fromEntries(Object.entries(Dn.nf||{}).filter(function(e){return +e[0]>=F})),DAYS:x.DAYS,funnel:sl(Dn.funnel),funnelX:sl(Dn.funnelX),perf:C.perf};
 if(daily){o.sched=Dn.sched;o.subs=Dn.subs;o.rfl=Dn.rfl}
+/* full Bevatel funnel + metrics: after a Bevatel re-read, or when asked (window.__albaFullB) */if((bmX||window.__albaFullB)&&Dn.funnelB){var FB=Dn.funnelB;o.funnelB={pd:FB.pd,existing:FB.existing,imports:FB.imports,first:FB.first,at:FB.at,tot:FB.tot,dup:FB.dup,nph:FB.nph,rows:FB.rows.map(function(r){return [r[0],"",""].concat(r.slice(3))})};o.bvm=Dn.bvm}
 var js=JSON.stringify(o);var gz=new Blob([js]).stream().pipeThrough(new CompressionStream("gzip"));var buf=new Uint8Array(await new Response(gz).arrayBuffer());var bin="";for(var i=0;i<buf.length;i+=8192)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+8192));
 var b=btoa(bin),N=Math.ceil(b.length/18000),stamp=String(Date.now());window.__autoB=b;window.__autoN=N;
 window.__autoShow=function(k){document.body.innerHTML="<article><p>ALBAX"+stamp+"_"+k+"_"+N+"X"+b.slice(k*18000,(k+1)*18000)+"XALBAEND</p></article>"};
