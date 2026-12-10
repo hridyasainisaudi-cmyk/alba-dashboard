@@ -226,10 +226,10 @@ function build(){
    var pdx={};Object.keys(perDay).forEach(function(d){if(!imp[d])pdx[d]=perDay[d]});
    return {pd:pdx,rows:rowsF,existing:existing,imports:imp,tot:tot,dup:dup,nph:nph,first:Math.min.apply(null,Object.keys(perDay).map(Number).filter(function(x){return !imp[x]}).concat([T])),at:at||0}};
   if(C.hc)D.funnel=fun(C.hc,C.hcAt);if(C.bc)D.funnelB=fun(C.bc,C.bcAt,1);
-  var allC=(C.hc||[]).concat(C.bc||[]),cDay={};allC.forEach(function(c){var d=di(c[1]);cDay[d]=(cDay[d]||0)+1});
+  var allC=(C.hc||[]).concat(C.bc||[]),cDay={};(C.hc||[]).forEach(function(c){var d=di(c[1]);cDay[d]=(cDay[d]||0)+1});/* only the Hatif bulk import (12 Sep) is left out; the Bevatel 15 Apr import is split into old/new like other days */
   var firstC={},anyC={};allC.forEach(function(c){var ph=String(c[0]).replace(/\D/g,"").slice(-9);if(ph.length<9)return;var d=di(c[1]);anyC[ph]=1;if(cDay[d]>500)return;if(!firstC[ph]||String(c[1])<String(firstC[ph][1]))firstC[ph]=c});
   var fx=fun(Object.keys(firstC).map(function(k){return firstC[k]}),Math.max(C.hcAt||0,C.bcAt||0));
-  fx.imports={};Object.keys(cDay).forEach(function(d){if(cDay[d]>500)fx.imports[d]=cDay[d]});D.funnelX=fx;
+  fx.uniq=Object.keys(anyC).length;fx.imports={};Object.keys(cDay).forEach(function(d){if(cDay[d]>500)fx.imports[d]=cDay[d]});D.funnelX=fx;
   var inF={};fx.rows.forEach(function(r){if(r[3])inF[r[3]]=1});var nf={};
   Object.keys(C.pts).forEach(function(id){var p=C.pts[id],d=di(p[1]);if(!(d>=0))return;var k;
    if(inF[id])k=0;else if(!p[0]||p[0].length<9)k=4;else{var fc=firstC[p[0]],older=(byPh[p[0]]||[]).some(function(q){return q[0]!=+id&&q[1]<d});
@@ -249,7 +249,7 @@ await run(false);if(!C.at||Date.now()-C.at>120000)throw new Error("NINEHEALTH re
 var x=build(),Dn=x.D,T0=Dn.today,ms7=mStart(mOf(Math.max(0,T0-7))),F=ms7;
 var cut=function(s){return (s||"").split(";").filter(function(r){return r&&+r.split(",")[0]>=F})};
 var svr=cut(Dn.sv).map(function(r){var p=r.split(",");return [p[0],p[1],Dn.svNames[+p[2]],Dn.codes[+p[3]][0],Dn.codes[+p[3]][1],p[4]]});
-var sl=function(Fu){if(!Fu)return null;return {pd:Fu.pd,existing:Fu.existing,imports:Fu.imports,first:Fu.first,at:Fu.at,full:1,tot:Fu.tot,dup:Fu.dup,nph:Fu.nph,rows:Fu.rows.map(function(r){return [r[0],"",""].concat(r.slice(3))})}};
+var sl=function(Fu){if(!Fu)return null;return {uniq:Fu.uniq||null,pd:Fu.pd,existing:Fu.existing,imports:Fu.imports,first:Fu.first,at:Fu.at,full:1,tot:Fu.tot,dup:Fu.dup,nph:Fu.nph,rows:Fu.rows.map(function(r){return [r[0],"",""].concat(r.slice(3))})}};
 var daily=C.perf&&C.perf.mode!=="today";
 var o={F:F,daily:daily,meta:{today:Dn.today,last:Dn.last,calLast:Dn.calLast,ms:Dn.ms,lms:Dn.lms,updated:Dn.updated,hcAt:Dn.hcAt},docs:Dn.docs,money:Dn.money.filter(function(r){return r[0]>=F}),cal:cut(Dn.cal).join(";"),sv:svr,sc:cut(Dn.sc).join(";"),nfx:Object.fromEntries(Object.entries(Dn.nfx||{}).filter(function(e){return +e[0]>=F})),nf:Object.fromEntries(Object.entries(Dn.nf||{}).filter(function(e){return +e[0]>=F})),DAYS:x.DAYS,funnel:sl(Dn.funnel),funnelX:sl(Dn.funnelX),perf:C.perf};
 if(daily){o.sched=Dn.sched;o.subs=Dn.subs;o.rfl=Dn.rfl}
