@@ -70,16 +70,16 @@ async function run(firstOpen){
   /* ---- chain A: calendar, then money ---- */
   async function chainA(){
    var e1=tm("calendar");
-   C.ev={};C.vis=C.vis||{};C.pbr=C.pbr||{};if(!C.scV){C.bk={};C.vd={};C.lv={}}C.bk=C.bk||{};C.vd=C.vd||{};C.lv=C.lv||{};var calFrom=(C.visV&&C.pbrV&&C.scV)?fromM:1;var months=[];for(var mo=calFrom;mo<=Math.min(12,CM+1);mo++)months.push(mo);
+   C.ev={};C.vis=C.vis||{};C.pbr=C.pbr||{};if(!C.scV){C.bk={};C.vd={};C.lv={}}C.bk=C.bk||{};C.vd=C.vd||{};C.lv=C.lv||{};C.pad=C.pad||{};var calFrom=(C.visV&&C.pbrV&&C.scV&&C.paV)?fromM:1;var months=[];for(var mo=calFrom;mo<=Math.min(12,CM+1);mo++)months.push(mo);
    await pool2(months,async function(mo){var s=Y+"-"+pad(mo)+"-01",e=mo<12?Y+"-"+pad(mo+1)+"-01":(Y+1)+"-01-01";var r=await Promise.all([get("/reception/calendar/get/data/events?start="+s+"&end="+e),get("/reception/calendar/get/data/resources?start="+s+"&end="+e)]);
     var names={};r[1].forEach(function(x){names[x.id]=String(x.title||"")});
-    for(var d=mStart(mo);d<=mEnd(mo);d++){delete C.cal[d];delete C.bk[d]}
+    for(var d=mStart(mo);d<=mEnd(mo);d++){delete C.cal[d];delete C.bk[d];delete C.pad[d]}
     var agg={};r[0].forEach(function(ev){var day=String(ev.start).slice(0,10);if(day.slice(0,4)!=String(Y))return;var i=di(day),st0=String(ev.start).slice(11,16),en=String(ev.end||"").slice(11,16),mins=en?((+en.slice(0,2))*60+ +en.slice(3))-((+st0.slice(0,2))*60+ +st0.slice(3)):30;var k=i+"|"+ev.branch_id+"|"+ev.d_id+"|"+ev.cl_id;var o=agg[k]||(agg[k]=[0,0,0,0]);o[0]++;o[1]+=Math.max(0,mins);if(ev.status==6)o[2]++;if(ev.status==5)o[3]++;var nm=(names[ev.resourceId]||"").split("/")[0].trim();if(nm&&!C.docs[ev.d_id])C.docs[ev.d_id]=nm;
-     if(ev.p_id&&ev.status!=6)C.pbr[ev.p_id]=+ev.branch_id;var sst=+ev.status,spid=+ev.p_id||0;if([2,4,5,6,7].indexOf(sst)>=0)(C.bk[i]=C.bk[i]||[]).push([+ev.d_id||0,spid,sst,Math.max(0,mins)]);if(spid&&(sst===4||sst===5||sst===7)){if(C.vd[spid]==null||C.vis[spid]==null||i<=C.vis[spid])C.vd[spid]=+ev.d_id||0;if(C.lv[spid]==null||i>C.lv[spid])C.lv[spid]=i}
+     if(ev.p_id&&ev.status!=6)C.pbr[ev.p_id]=+ev.branch_id;var sst=+ev.status,spid=+ev.p_id||0;/* 10 Dec rule 6: every booking per patient for the funnel (came 4/5/7/8, no show 6, upcoming 1/2) */if(spid&&[1,2,4,5,6,7,8].indexOf(sst)>=0)(C.pad[i]=C.pad[i]||[]).push([spid,sst]);if([2,4,5,6,7].indexOf(sst)>=0)(C.bk[i]=C.bk[i]||[]).push([+ev.d_id||0,spid,sst,Math.max(0,mins)]);if(spid&&(sst===4||sst===5||sst===7)){if(C.vd[spid]==null||C.vis[spid]==null||i<=C.vis[spid])C.vd[spid]=+ev.d_id||0;if(C.lv[spid]==null||i>C.lv[spid])C.lv[spid]=i}
      if((ev.status==4||ev.status==5||ev.status==7)&&ev.p_id){var pv=C.vis[ev.p_id];if(pv==null||i<pv)C.vis[ev.p_id]=i}
      if(i===T||i===T+1){(C.ev[i]=C.ev[i]||[]).push([+ev.branch_id,names[ev.resourceId]||"",String(ev.start).slice(11,16),en,+ev.status,ev.resourceId,+ev.d_id,+ev.cl_id])}});
     Object.keys(agg).forEach(function(k){var p=k.split("|").map(Number);(C.cal[p[0]]=C.cal[p[0]]||[]).push([p[1],p[2],p[3]].concat(agg[k]))})},"Calendar","cal");
-   C.visV=1;C.pbrV=1;C.scV=1;e1();
+   C.visV=1;C.pbrV=1;C.scV=1;C.paV=1;e1();
    /* once a day: check older months; inside a changed month find the changed days */
    var e2=tm("check"),drift=[],ddays=[];
    if(daily&&!full){var chk=[];for(var mo5=1;mo5<=CM;mo5++){var e5=Math.min(mEnd(mo5),from-1);if(e5>=mStart(mo5))chk.push([mo5,mStart(mo5),e5])}
@@ -211,6 +211,7 @@ function build(){
   /* 10 Dec (hridya rule 4): old patient = a file made BEFORE the first contact; same day -> compare clock time when both have it */
   var befC=function(fT,cT){cT=String(cT);var a=fT.slice(0,10),b=cT.slice(0,10);if(a!==b)return a<b;return fT.length>=16&&cT.length>=16&&fT.slice(0,16)<cT.slice(0,16)};
   var payBy={};Object.keys(C.pay||{}).forEach(function(m){C.pay[m].forEach(function(x){(payBy[x[0]]=payBy[x[0]]||[]).push([x[1],x[2]])})});
+  var PA={},hasPA=C.paV&&C.pad;if(hasPA)Object.keys(C.pad).forEach(function(dd){C.pad[dd].forEach(function(x){(PA[x[0]]=PA[x[0]]||[]).push([+dd,x[1]])})});
   var fun=function(list,at,bv,noImp){var tot=list.length,dup=0,nph=0;
    /* 10 Dec (hridya): Bevatel = each phone once (first contact), bulk-import day kept and split into old/new by file date */
    if(1){var fst={};list.forEach(function(c){var ph=String(c[0]).replace(/\D/g,"").slice(-9);if(ph.length<9){nph++;return}if(!fst[ph]||String(c[1])<String(fst[ph][1]))fst[ph]=c});list=Object.keys(fst).map(function(k){return fst[k]});dup=tot-nph-list.length}
@@ -221,8 +222,9 @@ function build(){
     if(pl.some(function(p){return befC(p[3],c[1])})){existing[d]=(existing[d]||0)+1;return}
     var p=pl.filter(function(p){return !befC(p[3],c[1])}).sort(function(a,b){return a[1]-b[1]})[0];
     var pid=p?p[0]:0,fd=p?p[1]:-1,vd=-1,paid=0,pd=-1;
-    if(pid){var v=(C.vis||{})[pid];if(v!=null&&v>=d)vd=v;(payBy[pid]||[]).forEach(function(x){if(x[0]>=d){paid+=x[1];if(pd<0||x[0]<pd)pd=x[0]}})}
-    rowsF.push([d,p?p[2]:c[2],c[0],pid,fd,vd,paid,pd])});
+    var cls=0;if(pid&&hasPA){var bks=PA[pid]||[],came=-1,ns=0,up=0;bks.forEach(function(b){if(b[0]<d)return;if([4,5,7,8].indexOf(b[1])>=0){if(came<0||b[0]<came)came=b[0]}else if(b[1]===6)ns=1;else if((b[1]===1||b[1]===2)&&b[0]>=T)up=1});vd=came;cls=came>=0?1:ns?2:up?3:0}
+    if(pid){if(!hasPA){var v=(C.vis||{})[pid];if(v!=null&&v>=d)vd=v}(payBy[pid]||[]).forEach(function(x){if(x[0]>=d){paid+=x[1];if(pd<0||x[0]<pd)pd=x[0]}})}
+    rowsF.push([d,p?p[2]:c[2],c[0],pid,fd,vd,paid,pd,cls])});
    var pdx={};Object.keys(perDay).forEach(function(d){if(!imp[d])pdx[d]=perDay[d]});
    return {pd:pdx,rows:rowsF,existing:existing,imports:imp,tot:tot,dup:dup,nph:nph,first:Math.min.apply(null,Object.keys(perDay).map(Number).filter(function(x){return !imp[x]}).concat([T])),at:at||0}};
   if(C.hc)D.funnel=fun(C.hc,C.hcAt);if(C.bc)D.funnelB=fun(C.bc,C.bcAt,1);
