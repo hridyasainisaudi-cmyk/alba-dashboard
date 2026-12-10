@@ -6,6 +6,7 @@ var TPL="";var KEY="albaOwnerCacheV1",W=8;
 var hd=document.createElement("div");hd.id="alba-owner-host";hd.style.display="none";hd.innerHTML='<span id="ao-st"></span><span id="ao-src"></span><button id="ao-rf"></button><iframe id="ao-fr"></iframe>';document.body.appendChild(hd);
 var g=function(i){return document.getElementById(i)};var busy=false;function render(){}
 function takeHatif(m){if(!C||!m||m.type!=="albaHatif"||!m.contacts)return;if(m.partial&&C.hc&&C.hc.length){/* recent contacts only (a full list is too long for the address bar): add phones not seen before */var have={};C.hc.forEach(function(c){have[c[0]]=1});m.contacts.forEach(function(c){if(!have[c[0]]){C.hc.push(c);have[c[0]]=1}})}else C.hc=m.contacts;C.hcAt=m.at;PG.Hatif=100;PGT.Hatif="read "+new Date().toLocaleTimeString("en",{hour:"numeric",minute:"2-digit"});pgShow();save(C);render();st("Hatif contacts updated ("+m.contacts.length+")",null)}
+function takeBevatel(m){if(!C||!m||m.type!=="albaBevatel"||!m.contacts)return;C.bc=m.contacts;if(m.metrics)C.bm=m.metrics;C.bcAt=m.at;save(C);try{render()}catch(e){}window.__bvTaken=m.contacts.length}
 var PG={NINEHEALTH:0,Hatif:-1,Bevatel:100,PL:-1},PGT={},PERF={};
 var SRCC={PL:["P&L (Gmail)","#ffd166"],Hatif:["Hatif","#5ec8ff"],Bevatel:["Bevatel","#c9a7ff"],NINEHEALTH:["NINEHEALTH","#3df28a"]};
 function pgShow(){var h="";["PL","Hatif","Bevatel","NINEHEALTH"].forEach(function(k){var v=PG[k],c=SRCC[k];var w=v<0?0:v;h+='<span title="'+c[0]+'" style="display:inline-flex;align-items:center;gap:5px;font-size:12px"><span style="color:'+c[1]+'">'+c[0]+'</span><span style="display:inline-block;width:56px;height:9px;border-radius:6px;background:#243052;overflow:hidden"><i style="display:block;height:100%;width:'+w+'%;background:'+c[1]+'"></i></span><b style="color:#fff;min-width:30px">'+(v<0?"–":v+"%")+'</b></span>'});var el=g("ao-src");if(el)el.innerHTML=h;
@@ -208,8 +209,11 @@ function build(){
  /* lead funnel: Hatif or Bevatel contact -> NINEHEALTH file -> visit -> paid */
  if(C.pts&&(C.hc||C.bc)){var byPh={};Object.keys(C.pts).forEach(function(id){var p=C.pts[id];if(!p[0]||p[0].length<9)return;(byPh[p[0]]=byPh[p[0]]||[]).push([+id,di(p[1]),p[2]])});
   var payBy={};Object.keys(C.pay||{}).forEach(function(m){C.pay[m].forEach(function(x){(payBy[x[0]]=payBy[x[0]]||[]).push([x[1],x[2]])})});
-  var fun=function(list,at){var perDay={};list.forEach(function(c){var d=di(c[1]);perDay[d]=(perDay[d]||0)+1});
-   var imp={};Object.keys(perDay).forEach(function(d){if(perDay[d]>500)imp[d]=perDay[d]});
+  var fun=function(list,at,bv){var tot=list.length,dup=0,nph=0;
+   /* 10 Dec (hridya): Bevatel = each phone once (first contact), bulk-import day kept and split into old/new by file date */
+   if(bv){var fst={};list.forEach(function(c){var ph=String(c[0]).replace(/\D/g,"").slice(-9);if(ph.length<9){nph++;return}if(!fst[ph]||c[1]<fst[ph][1])fst[ph]=c});list=Object.keys(fst).map(function(k){return fst[k]});dup=tot-nph-list.length}
+   var perDay={};list.forEach(function(c){var d=di(c[1]);perDay[d]=(perDay[d]||0)+1});
+   var imp={};if(!bv)Object.keys(perDay).forEach(function(d){if(perDay[d]>500)imp[d]=perDay[d]});
    var rowsF=[],existing={};
    list.forEach(function(c){var d=di(c[1]);if(imp[d])return;var ph=String(c[0]).replace(/\D/g,"").slice(-9);if(ph.length<9)return;var pl=byPh[ph]||[];
     if(pl.some(function(p){return p[1]<d})){existing[d]=(existing[d]||0)+1;return}
@@ -218,8 +222,8 @@ function build(){
     if(pid){var v=(C.vis||{})[pid];if(v!=null&&v>=d)vd=v;(payBy[pid]||[]).forEach(function(x){if(x[0]>=d){paid+=x[1];if(pd<0||x[0]<pd)pd=x[0]}})}
     rowsF.push([d,p?p[2]:c[2],c[0],pid,fd,vd,paid,pd])});
    var pdx={};Object.keys(perDay).forEach(function(d){if(!imp[d])pdx[d]=perDay[d]});
-   return {pd:pdx,rows:rowsF,existing:existing,imports:imp,first:Math.min.apply(null,Object.keys(perDay).map(Number).filter(function(x){return !imp[x]}).concat([T])),at:at||0}};
-  if(C.hc)D.funnel=fun(C.hc,C.hcAt);if(C.bc)D.funnelB=fun(C.bc,C.bcAt);
+   return {pd:pdx,rows:rowsF,existing:existing,imports:imp,tot:tot,dup:dup,nph:nph,first:Math.min.apply(null,Object.keys(perDay).map(Number).filter(function(x){return !imp[x]}).concat([T])),at:at||0}};
+  if(C.hc)D.funnel=fun(C.hc,C.hcAt);if(C.bc)D.funnelB=fun(C.bc,C.bcAt,1);
   var allC=(C.hc||[]).concat(C.bc||[]),cDay={};allC.forEach(function(c){var d=di(c[1]);cDay[d]=(cDay[d]||0)+1});
   var firstC={},anyC={};allC.forEach(function(c){var ph=String(c[0]).replace(/\D/g,"").slice(-9);if(ph.length<9)return;var d=di(c[1]);anyC[ph]=1;if(cDay[d]>500)return;if(!firstC[ph]||d<di(firstC[ph][1]))firstC[ph]=c});
   var fx=fun(Object.keys(firstC).map(function(k){return firstC[k]}),Math.max(C.hcAt||0,C.bcAt||0));
