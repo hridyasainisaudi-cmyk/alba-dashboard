@@ -1,7 +1,12 @@
 /* Alba Dental Clinics: hourly refresh step 2. Run in the NINEHEALTH tab (alba.ninehealth.net) after hatif_step.js opened it.
    Read-only: reads NINEHEALTH, updates the browser cache (IndexedDB albaOwner), then puts a compressed export on the page for the session to read. */
 window.__autoSt="RUN";(async function(){try{
-var TPL="";var KEY="albaOwnerCacheV1",W=8;
+var TPL="";var KEY="albaOwnerCacheV1",W=1;
+/* 20 Dec (hridya): NINEHEALTH rate limit. Every NINEHEALTH request goes one at a time, at least 1.5 s apart. On 429 (too many requests) the step stops at once and the last good data is kept. */
+var AQ=Promise.resolve(),ALAST=0,A429=false,ALOGIN=false,AGAP=1500,ANUM=0;var sleep=function(t){return new Promise(function(r){setTimeout(r,t)})};
+function af(u,o){var p=AQ.then(async function(){if(A429)throw new Error("ALBA429");var w=ALAST+AGAP-Date.now();if(w>0)await sleep(w);var r;try{ANUM++;r=await fetch(u,o)}finally{ALAST=Date.now()}if(r.status===429){A429=true;throw new Error("ALBA429")}if(r.redirected&&/\/login/.test(r.url)){A429=true;ALOGIN=true;throw new Error("ALBALOGIN")}return r});AQ=p.catch(function(){});return p}
+function aq(fn){var p=AQ.then(async function(){if(A429)throw new Error("ALBA429");var w=ALAST+AGAP-Date.now();if(w>0)await sleep(w);try{return await fn()}finally{ALAST=Date.now()}});AQ=p.catch(function(){});return p}
+
 
 var hd=document.createElement("div");hd.id="alba-owner-host";hd.style.display="none";hd.innerHTML='<span id="ao-st"></span><span id="ao-src"></span><button id="ao-rf"></button><iframe id="ao-fr"></iframe>';document.body.appendChild(hd);
 var g=function(i){return document.getElementById(i)};var busy=false;function render(){}
@@ -23,8 +28,8 @@ var mOf=function(i){return new Date(D0+i*864e5).getUTCMonth()+1};
 var mStart=function(m){return di(Y+"-"+pad(m)+"-01")};
 var mEnd=function(m){return m<12?mStart(m+1)-1:di(Y+"-12-31")};
 var tok=(document.querySelector('meta[name="csrf-token"]')||{}).content||"";
-function post(u,o){return fetch(u,{method:"POST",credentials:"same-origin",headers:{"X-CSRF-TOKEN":tok,"X-Requested-With":"XMLHttpRequest","Content-Type":"application/x-www-form-urlencoded; charset=UTF-8","Accept":"application/json"},body:new URLSearchParams(o)}).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()})}
-function get(u){return fetch(u,{credentials:"same-origin",headers:{"Accept":"application/json"}}).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()})}
+function post(u,o){return af(u,{method:"POST",credentials:"same-origin",headers:{"X-CSRF-TOKEN":tok,"X-Requested-With":"XMLHttpRequest","Content-Type":"application/x-www-form-urlencoded; charset=UTF-8","Accept":"application/json"},body:new URLSearchParams(o)}).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()})}
+function get(u){return af(u,{credentials:"same-origin",headers:{"Accept":"application/json"}}).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()})}
 async function pool(jobs,fn,label,p0,p1){var i=0,done=0;async function w(){while(i<jobs.length){var j=jobs[i++];for(var t=0;t<3;t++){try{await fn(j);break}catch(e){if(t==2)console.warn("ALBA Owner",label,e)}}done++;if(done%10==0||done==jobs.length)st(label+" "+done+" of "+jobs.length,p0+(p1-p0)*done/jobs.length)}}var ws=[];for(var k=0;k<W;k++)ws.push(w());await Promise.all(ws)}
 function fresh(){return {year:Y,tot:{},md:{},dm:{},cal:{},sv:{},svM:{},codes:{},docs:{},dash:{},ev:{},full:false}}
 function idb(){return new Promise(function(ok,no){var r=indexedDB.open("albaOwner",1);r.onupgradeneeded=function(){r.result.createObjectStore("c")};r.onsuccess=function(){ok(r.result)};r.onerror=function(){no(r.error)}})}
@@ -43,25 +48,26 @@ async function run(firstOpen){
  /* a normal refresh re-reads the last 7 days (covers holidays and late changes); older days are kept.
     Once a day, older months are checked against NINEHEALTH and only the days that changed are read again. */
  var full=!C.full,daily=full||C.chkDay!==T;
- var from=full?0:Math.max(0,Math.min(T-6,C.T==null?T:C.T)),fromM=mOf(from);
+ /* 20 Dec (hridya): data already read today is not read again. The first run of the day re-reads the last 7 days; later runs read today only. */
+ var from=full?0:(daily?Math.max(0,Math.min(T-6,C.T==null?T:C.T)):T),fromM=mOf(from);
  var WT={lists:3,cal:10,svc:8,pts:5,subs:4,pay:8,rf:4,chk:8,money:40,dm:10},PR={},LB="";
  var prog=function(k,f,label){PR[k]=Math.max(0,Math.min(1,f));if(label)LB=label;var t=0,w=0;Object.keys(WT).forEach(function(x){w+=WT[x];t+=WT[x]*(PR[x]||0)});st(LB,Math.min(0.99,t/w))};
  var skip=function(k){prog(k,1)};
  async function pool2(jobs,fn,label,key){var i=0,done=0;if(!jobs.length){skip(key);return}async function w(){while(i<jobs.length){var j=jobs[i++];for(var t=0;t<3;t++){try{await fn(j);break}catch(e){if(t==2)console.warn("ALBA Owner",label,e)}}done++;if(done%5==0||done==jobs.length)prog(key,done/jobs.length,label+" "+done+" of "+jobs.length)}}var ws=[];for(var k=0;k<W;k++)ws.push(w());await Promise.all(ws)}
  try{
   PGT.NINEHEALTH="reading…";
-  if(!tok){var h=await (await fetch("/admin/home",{credentials:"same-origin"})).text();var m=h.match(/name="csrf-token" content="([^"]+)"/);tok=m?m[1]:""}
-  prog("lists",0,full?"First full load of "+Y+" (one time, about 5 minutes). After this only the last 7 days are read.":(daily?"New day: reading today and checking older months once…":"Reading the last 7 days…"));
+  if(!tok){var h=await (await af("/admin/home",{credentials:"same-origin"})).text();var m=h.match(/name="csrf-token" content="([^"]+)"/);tok=m?m[1]:""}
+  prog("lists",0,full?"First full load of "+Y+" (one time, about 5 minutes). After this only the last 7 days are read.":(daily?"New day: reading today and checking older months once…":"Reading today…"));
   /* doctors and services lists: once a day */
   var e0=tm("lists"),docIds=C.docIds||[],sIds=C.sIds||[];
   if(daily||!docIds.length||!sIds.length){
-   var page=await lists();
+   var page=await aq(lists);
    var dI=[].slice.call(page.querySelectorAll('#select_doctors option')).map(function(o){if(o.value!=="0")C.docs[o.value]=C.docs[o.value]||o.textContent.trim();return o.value}).filter(function(v){return v&&v!=="0"});
    var sOpts=[].slice.call(page.querySelectorAll("#select_services option")).filter(function(o){return o.value&&o.value!=="0"}),sI=sOpts.map(function(o){return o.value});
    sOpts.forEach(function(o){var t=o.textContent.trim(),mm=t.match(/\(([^()]*)\)\s*$/),code=mm?mm[1].trim():"";if(code&&!C.codes[code])C.codes[code]=t.replace(/\(([^()]*)\)\s*$/,"").split("-")[0].trim()});
    if(dI.length)C.docIds=docIds=dI;if(sI.length)C.sIds=sIds=sI;if(!docIds.length)docIds=Object.keys(C.docs);
    /* doctor schedules (weekly), read-only page */
-   try{var shd=new DOMParser().parseFromString(await (await fetch("/admin/doctor-schedules-calendar",{credentials:"same-origin"})).text(),"text/html");var DNx={Sunday:0,Monday:1,Tuesday:2,Wednesday:3,Thursday:4,Friday:5,Saturday:6};
+   try{var shd=new DOMParser().parseFromString(await (await af("/admin/doctor-schedules-calendar",{credentials:"same-origin"})).text(),"text/html");var DNx={Sunday:0,Monday:1,Tuesday:2,Wednesday:3,Thursday:4,Friday:5,Saturday:6};
     var SC=[].slice.call(shd.querySelectorAll("table.sched-grid .sched-chip")).filter(function(c){return c.getAttribute("data-status")==="enabled"}).map(function(c){var tr=c.closest("tr"),bb=c.closest("[data-branch]"),m=((c.querySelector(".chip-meta")||c).textContent||"").match(/(\d\d):(\d\d)\s*[-–]\s*(\d\d):(\d\d)/);return [bb?+bb.getAttribute("data-branch"):0,DNx[(tr.firstElementChild.textContent||"").trim()],+c.getAttribute("data-doctor"),+c.getAttribute("data-clinic"),m?(+m[1]*60+ +m[2]):900,m?(+m[3]*60+ +m[4]):1350]}).filter(function(x){return x[0]&&x[1]!=null});
     if(SC.length){C.sched=SC;C.schedAt=Date.now()}}catch(e){}
   }
@@ -105,7 +111,7 @@ async function run(firstOpen){
    var e1=tm("services"),smonths=[];for(var mo2=1;mo2<=CM;mo2++){if(mo2>=fromM||!C.svM[mo2])smonths.push(mo2)}
    for(var q=0;q<smonths.length;q++){var mo3=smonths[q],a=mStart(mo3),b=Math.min(mEnd(mo3),T);prog("svc",q/smonths.length,"Services "+(q+1)+" of "+smonths.length);
     var fd=new FormData();fd.append("_token",tok);fd.append("filter",ds(a)+" to "+ds(b));fd.append("doctor_id","0");sIds.forEach(function(x){fd.append("service_ids[]",x)});
-    var buf=await (await fetch("/reports/services/xls/download",{method:"POST",body:fd,credentials:"same-origin"})).arrayBuffer();
+    var buf=await (await af("/reports/services/xls/download",{method:"POST",body:fd,credentials:"same-origin"})).arrayBuffer();
     var rows=XLSX.utils.sheet_to_json(XLSX.read(buf,{type:"array"}).Sheets.Worksheet,{header:1}).slice(5).filter(function(r){return r.length>=9});
     for(var d2=a;d2<=mEnd(mo3);d2++)delete C.sv[d2];
     var BR=function(s){s=String(s).toLowerCase();return s.indexOf("ghad")>=0?1:s.indexOf("rab")>=0?2:s.indexOf("yas")>=0?3:0};
@@ -115,18 +121,18 @@ async function run(firstOpen){
    prog("svc",1);e1();
    var e2=tm("patients");C.pts=C.pts||{};var pK=Object.keys(C.pts),pFrom=pK.length&&!pK.some(function(id){return String(C.pts[id][1]).length<16})?ds(Math.max(0,from-3)):"2015-01-01";
    for(var ps=0;ps<60000;ps+=3000){prog("pts",ps/30000,"New patient files");var pq=new URLSearchParams({draw:1,start:ps,length:3000,from:pFrom,to:ds(T+1),branch_id:""});["id","name","phone","created_at"].forEach(function(c,i){pq.append("columns["+i+"][data]",c)});
-    var pj=await (await fetch("/admin/new-patients?"+pq,{headers:{"X-Requested-With":"XMLHttpRequest","Accept":"application/json"},credentials:"same-origin"})).json();if(!pj.data)break;
+    var pj=await (await af("/admin/new-patients?"+pq,{headers:{"X-Requested-With":"XMLHttpRequest","Accept":"application/json"},credentials:"same-origin"})).json();if(!pj.data)break;
     pj.data.forEach(function(x){var id=+String(x.id).replace(/\D/g,"");if(!id)return;C.pts[id]=[String(x.phone||"").replace(/\D/g,"").slice(-9),String(x.created_at||"").slice(0,16),String(x.name||x.ar_name||"").replace(/<[^>]*>/g,"").trim().slice(0,60)]});if(pj.data.length<3000)break}
    prog("pts",1);e2();
    /* care subscriptions: at most once an hour, all plans at the same time */
    var e3=tm("subscriptions");
-   if(daily||!C.subAt||Date.now()-C.subAt>3600e3){try{var R=await Promise.all([1,2,3,4,5,6,7,8].map(async function(sid){var sr=await fetch("/care-subscription/"+sid+"/subscribers?draw=1&start=0&length=10000",{headers:{"X-Requested-With":"XMLHttpRequest","Accept":"application/json"},credentials:"same-origin"});if(!sr.ok)return null;var sj=null;try{sj=await sr.json()}catch(e){}if(!sj||!sj.data)return null;
-     var tt=((await (await fetch("/care-subscription/"+sid,{credentials:"same-origin"})).text()).match(/<title>([^<]*)<\/title>/)||[])[1]||("Plan "+sid);return [tt.replace(/\s*-\s*Alba Clinics\s*$/,"").trim(),sj.data]}));
+   if(daily||!C.subAt||Date.now()-C.subAt>3600e3){try{var R=await Promise.all([1,2,3,4,5,6,7,8].map(async function(sid){var sr=await af("/care-subscription/"+sid+"/subscribers?draw=1&start=0&length=10000",{headers:{"X-Requested-With":"XMLHttpRequest","Accept":"application/json"},credentials:"same-origin"});if(!sr.ok)return null;var sj=null;try{sj=await sr.json()}catch(e){}if(!sj||!sj.data)return null;
+     C.subT=C.subT||{};var tt=C.subT[sid]||((await (await af("/care-subscription/"+sid,{credentials:"same-origin"})).text()).match(/<title>([^<]*)<\/title>/)||[])[1]||("Plan "+sid);C.subT[sid]=tt;return [tt.replace(/\s*-\s*Alba Clinics\s*$/,"").trim(),sj.data]}));
     var SUB=[],SP=[];R.forEach(function(x){if(!x)return;SP.push(x[0]);x[1].forEach(function(y){SUB.push([SP.length-1,+y.patient_id||0,String(y.start_at||"").slice(0,10),String(y.end_at||"").slice(0,10),String(y.status||"").replace(/<[^>]*>/g,"").trim(),parseFloat(String(y.price||0).replace(/,/g,""))||0,y.invoice_id?1:0,String(y.created_at||"").slice(0,10)])})});
     if(SP.length){C.subs=SUB;C.subP=SP;C.subAt=Date.now()}}catch(e){}}
    prog("subs",1);e3();
    var e4=tm("payments");
-   async function payRows(x,y){var r=await fetch("/reports/zoho/payments/xls/download/0/"+encodeURIComponent(ds(x)+" to "+ds(y)),{credentials:"same-origin"});if(!r.ok)return null;try{return XLSX.utils.sheet_to_json(XLSX.read(await r.arrayBuffer(),{type:"array"}).Sheets.Worksheet,{header:1}).slice(1)}catch(e){return null}}
+   async function payRows(x,y){var r=await af("/reports/zoho/payments/xls/download/0/"+encodeURIComponent(ds(x)+" to "+ds(y)),{credentials:"same-origin"});if(!r.ok)return null;try{return XLSX.utils.sheet_to_json(XLSX.read(await r.arrayBuffer(),{type:"array"}).Sheets.Worksheet,{header:1}).slice(1)}catch(e){return null}}
    C.pay=C.pay||{};C.payM=C.payM||{};
    for(var pm=1;pm<=CM;pm++){if(!(pm>=fromM||!C.payM[pm]))continue;prog("pay",pm/CM,"Payments");var pa=mStart(pm),pb=Math.min(mEnd(pm),T);
     var prs=await payRows(pa,pb),list=[];
@@ -138,7 +144,7 @@ async function run(firstOpen){
    try{C.rfl=C.rfl||{};var strip=function(v){return String(v==null?"":v).replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim()};
     for(var rm=1;rm<=CM;rm++){if(C.rfl[rm]&&(rm<CM-1||(!daily&&rm<CM)))continue;var ra=ds(mStart(rm)),rb=rm<12?ds(mStart(rm+1)):ds(mEnd(rm));prog("rf",rm/CM,"Refunds");
      var rq=new URLSearchParams({draw:1,start:0,length:500,quick_type:"",filter_range:ra+" to "+rb,doctor_id:0,service_id:0});
-     var rj=await (await fetch("/reports/refund-reports/table?"+rq,{headers:{"X-Requested-With":"XMLHttpRequest","Accept":"application/json"},credentials:"same-origin"})).json();
+     var rj=await (await af("/reports/refund-reports/table?"+rq,{headers:{"X-Requested-With":"XMLHttpRequest","Accept":"application/json"},credentials:"same-origin"})).json();
      C.rfl[rm]=(rj.data||[]).map(function(r){var c=strip(r[0]);return [(c.match(/RF\d+/)||[""])[0],(c.match(/\d{4}-\d\d-\d\d/)||[""])[0],strip(r[1]).replace(/^Dr\.?\s*/,""),num(strip(r[4])),strip(r[7]).replace("Alba ",""),strip(r[8])]})}
     C.rflAt=Date.now()}catch(e){console.warn("refunds",e)}
    prog("rf",1);e5()}
@@ -147,6 +153,7 @@ async function run(firstOpen){
   var e6=tm("branchTotals"),qs=["today","yesterday","last_7_days","this_month","this_year"],dr=await Promise.all(qs.map(function(x){return post("/admin/getTotalProdAndColl",{quick_type:x})}));
   qs.forEach(function(x,i){var bi=dr[i].branches_info||{};C.dash[x]=[1,2,3].map(function(b){return num(bi["total_coll_branch_"+b])})});e6();
   var secs=Math.round((Date.now()-t00)/1000);
+  if(A429)throw new Error("ALBA429");
   C.full=true;C.at=Date.now();C.T=T;if(daily)C.chkDay=T;C.perf={at:C.at,s:secs,mode:full?"full":daily?"daily":"today",parts:PERF};(C.perfLog=C.perfLog||[]).push([C.at,secs,C.perf.mode]);if(C.perfLog.length>50)C.perfLog.shift();
   window.__aoPerf=C.perf;save(C);
   var tnow=new Date().toLocaleTimeString("en",{hour:"numeric",minute:"2-digit"});PGT.NINEHEALTH="read "+tnow+" in "+secs+" s";
@@ -247,7 +254,9 @@ function build(){
 /* the hash may already have been read by the block above into hm0; do not reset it (a "var hm0=null" here wiped it and new Hatif contacts were lost) */var hmX=hm0||null;if(location.hash.indexOf("#albaHatif=")===0){hmX=JSON.parse(decodeURIComponent(location.hash.slice(11)));history.replaceState(null,"",location.pathname)}
 var bmX=(typeof bm0!=="undefined"&&bm0)||null;try{var ssb=sessionStorage.getItem("albaBv");if(ssb&&!bmX){bmX=JSON.parse(decodeURIComponent(ssb))}sessionStorage.removeItem("albaBv")}catch(e){}if(location.hash.indexOf("#albaBevatel=")===0){bmX=JSON.parse(decodeURIComponent(location.hash.slice(13)));history.replaceState(null,"",location.pathname)}
 C=await loadC();if(hmX)takeHatif(hmX);if(bmX)takeBevatel(bmX);
-await run(false);if(!C.at||Date.now()-C.at>120000)throw new Error("NINEHEALTH refresh did not finish: "+g("ao-st").textContent);
+if(/\/login/.test(location.pathname)||document.querySelector("input[type=password]"))throw new Error("ALBALOGIN NINEHEALTH login page is showing");
+await run(false);var KEPT="";if(A429){KEPT=ALOGIN?" alba=LOGIN kept last good data":" alba=429 kept last good data";C=await loadC();if(hmX)takeHatif(hmX);if(bmX)takeBevatel(bmX);if(!C.at)throw new Error("ALBA429 and no saved data")}
+else if(!C.at||Date.now()-C.at>120000)throw new Error("NINEHEALTH refresh did not finish: "+g("ao-st").textContent);
 var x=build(),Dn=x.D,T0=Dn.today,ms7=mStart(mOf(Math.max(0,T0-7))),F=ms7;
 var cut=function(s){return (s||"").split(";").filter(function(r){return r&&+r.split(",")[0]>=F})};
 var svr=cut(Dn.sv).map(function(r){var p=r.split(",");return [p[0],p[1],Dn.svNames[+p[2]],Dn.codes[+p[3]][0],Dn.codes[+p[3]][1],p[4]]});
@@ -259,5 +268,5 @@ if(daily){o.sched=Dn.sched;o.subs=Dn.subs;o.rfl=Dn.rfl}
 var js=JSON.stringify(o);var gz=new Blob([js]).stream().pipeThrough(new CompressionStream("gzip"));var buf=new Uint8Array(await new Response(gz).arrayBuffer());var bin="";for(var i=0;i<buf.length;i+=8192)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+8192));
 var b=btoa(bin),N=Math.ceil(b.length/18000),stamp=String(Date.now());window.__autoB=b;window.__autoN=N;
 window.__autoShow=function(k){document.body.innerHTML="<article><p>ALBAX"+stamp+"_"+k+"_"+N+"X"+b.slice(k*18000,(k+1)*18000)+"XALBAEND</p></article>"};
-window.__autoSt="DONE chunks="+N+" raw="+js.length+" mode="+(C.perf&&C.perf.mode)+" took="+(C.perf&&C.perf.s)+"s updated="+Dn.updated;
+window.__autoSt="DONE chunks="+N+" raw="+js.length+" mode="+(C.perf&&C.perf.mode)+" took="+(C.perf&&C.perf.s)+"s updated="+Dn.updated+" requests="+ANUM+KEPT;
 }catch(e){window.__autoSt="ERR "+(e&&e.message||e)}})();"started"
