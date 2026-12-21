@@ -239,11 +239,13 @@ function build(){
   var firstC={},anyC={};allC.forEach(function(c){var ph=String(c[0]).replace(/\D/g,"").slice(-9);if(ph.length<9)return;var d=di(c[1]);anyC[ph]=1;if(cDay[d]>500)return;if(!firstC[ph]||String(c[1])<String(firstC[ph][1]))firstC[ph]=c});
   var fx=fun(Object.keys(firstC).map(function(k){return firstC[k]}),Math.max(C.hcAt||0,C.bcAt||0),0,1);
   fx.uniq=Object.keys(anyC).length;fx.imports={};Object.keys(cDay).forEach(function(d){if(cDay[d]>500)fx.imports[d]=cDay[d]});D.funnelX=fx;
-  var inF={};fx.rows.forEach(function(r){if(r[3])inF[r[3]]=1});var nf={};
+  var inF={},cdOf={};fx.rows.forEach(function(r){if(r[3]){inF[r[3]]=1;if(cdOf[r[3]]==null||r[0]<cdOf[r[3]])cdOf[r[3]]=r[0]}});var nf={},nfc=[];
   Object.keys(C.pts).forEach(function(id){var p=C.pts[id],d=di(p[1]);if(!(d>=0))return;var k;
    if(inF[id])k=0;else if(!p[0]||p[0].length<9)k=4;else{var fc=firstC[p[0]],older=(byPh[p[0]]||[]).some(function(q){return q[0]!=+id&&q[1]<d});
     if(fc&&di(fc[1])>d)k=3;else if(older)k=2;else if(!anyC[p[0]])k=1;else k=4}
-   (nf[d]=nf[d]||[0,0,0,0,0])[k]++});D.nf=nf}
+   (nf[d]=nf[d]||[0,0,0,0,0])[k]++;
+   /* 21 Dec (hridya): every new NINEHEALTH file with its group, first-contact day, came, paid (no names/phones) */
+   var cd=cdOf[id]!=null?cdOf[id]:-1,vv=(C.vis||{})[id],cm=(vv!=null&&vv>=d)?1:0,am=0;(payBy[id]||[]).forEach(function(x){if(x[0]>=d)am+=x[1]});nfc.push([d,k,cd,cm,Math.round(am)])});D.nf=nf;D.nfc=nfc}
  if(C.rfl){var seenR={},RL=[];Object.keys(C.rfl).forEach(function(m){C.rfl[m].forEach(function(x){if(!x[0]||seenR[x[0]])return;seenR[x[0]]=1;RL.push([x[0],x[1]?di(x[1]):-1,x[2],x[3],["Alghadeer","Alrabwah","Alyasmeen"].indexOf(x[4])+1,x[5]])})});D.rfl={rows:RL,at:C.rflAt||0}}
  if(C.bm)D.bvm=C.bm;
  try{if(C.pts)D.nfx=nfxBuild(C.pts,C.vis||{},C.pay||{},C.pbr||{},di)}catch(e){console.warn("nfx",e)}
@@ -262,7 +264,7 @@ var cut=function(s){return (s||"").split(";").filter(function(r){return r&&+r.sp
 var svr=cut(Dn.sv).map(function(r){var p=r.split(",");return [p[0],p[1],Dn.svNames[+p[2]],Dn.codes[+p[3]][0],Dn.codes[+p[3]][1],p[4]]});
 var sl=function(Fu){if(!Fu)return null;return {uniq:Fu.uniq||null,pd:Fu.pd,existing:Fu.existing,imports:Fu.imports,first:Fu.first,at:Fu.at,full:1,tot:Fu.tot,dup:Fu.dup,nph:Fu.nph,rows:Fu.rows.map(function(r){return [r[0],"",""].concat(r.slice(3))})}};
 var daily=C.perf&&C.perf.mode!=="today";
-var o={F:F,daily:daily,meta:{today:Dn.today,last:Dn.last,calLast:Dn.calLast,ms:Dn.ms,lms:Dn.lms,updated:Dn.updated,hcAt:Dn.hcAt},docs:Dn.docs,money:Dn.money.filter(function(r){return r[0]>=F}),cal:cut(Dn.cal).join(";"),sv:svr,sc:cut(Dn.sc).join(";"),nfx:Object.fromEntries(Object.entries(Dn.nfx||{}).filter(function(e){return +e[0]>=F})),nf:Object.fromEntries(Object.entries(Dn.nf||{}).filter(function(e){return +e[0]>=F})),DAYS:x.DAYS,funnel:sl(Dn.funnel),funnelX:sl(Dn.funnelX),perf:C.perf};
+var o={F:F,daily:daily,meta:{today:Dn.today,last:Dn.last,calLast:Dn.calLast,ms:Dn.ms,lms:Dn.lms,updated:Dn.updated,hcAt:Dn.hcAt},docs:Dn.docs,money:Dn.money.filter(function(r){return r[0]>=F}),cal:cut(Dn.cal).join(";"),sv:svr,sc:cut(Dn.sc).join(";"),nfx:Object.fromEntries(Object.entries(Dn.nfx||{}).filter(function(e){return +e[0]>=F})),nf:Object.fromEntries(Object.entries(Dn.nf||{}).filter(function(e){return +e[0]>=F})),nfcF:(window.__albaFullNfc?0:mStart(mOf(Math.max(0,T0-100)))),nfc:(Dn.nfc||[]).filter(function(r){return r[0]>=(window.__albaFullNfc?0:mStart(mOf(Math.max(0,T0-100))))}).map(function(r){return r.join(",")}).join(";"),DAYS:x.DAYS,funnel:sl(Dn.funnel),funnelX:sl(Dn.funnelX),perf:C.perf};
 if(daily){o.sched=Dn.sched;o.subs=Dn.subs;o.rfl=Dn.rfl}
 /* full Bevatel funnel + metrics: after a Bevatel re-read, or when asked (window.__albaFullB) */if(Dn.funnelB){var FB=Dn.funnelB;o.funnelB={pd:FB.pd,existing:FB.existing,imports:FB.imports,first:FB.first,at:FB.at,tot:FB.tot,dup:FB.dup,nph:FB.nph,bvTotal:C.bcTot||null,bvNoPhone:C.bcNoPh||0,bvAt:C.bcAt||0,rows:FB.rows.map(function(r){return [r[0],"",""].concat(r.slice(3))})};o.bvm=Dn.bvm}
 var js=JSON.stringify(o);var gz=new Blob([js]).stream().pipeThrough(new CompressionStream("gzip"));var buf=new Uint8Array(await new Response(gz).arrayBuffer());var bin="";for(var i=0;i<buf.length;i+=8192)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+8192));
