@@ -119,7 +119,7 @@ async function run(firstOpen){
     Object.keys(agg2).forEach(function(k){var p=k.split("\u0001");(C.sv[p[0]]=C.sv[p[0]]||[]).push([+p[1],String(p[2]),String(p[3]),agg2[k]])});
     C.svM[mo3]=1}
    prog("svc",1);e1();
-   var e2=tm("patients");C.pts=C.pts||{};var pK=Object.keys(C.pts),pFrom=pK.length&&!pK.some(function(id){return String(C.pts[id][1]).length<16})?(window.__ptsFrom||ds(Math.max(0,from-3))):"2015-01-01",pSeen={},pOk=1;
+   var e2=tm("patients");C.pts=C.pts||{};var pK=Object.keys(C.pts),pFrom=pK.length&&!pK.some(function(id){return String(C.pts[id][1]).length<16})?(window.__ptsFrom||ds(Math.max(0,Math.min(from,T-7)-3))):"2015-01-01",pSeen={},pOk=1;
    for(var ps=0;ps<60000;ps+=3000){prog("pts",ps/30000,"New patient files");var pq=new URLSearchParams({draw:1,start:ps,length:3000,from:pFrom,to:ds(T+1),branch_id:""});["id","name","phone","created_at"].forEach(function(c,i){pq.append("columns["+i+"][data]",c)});
     var pj=await (await af("/admin/new-patients?"+pq,{headers:{"X-Requested-With":"XMLHttpRequest","Accept":"application/json"},credentials:"same-origin"})).json();if(!pj.data){pOk=0;break}
     pj.data.forEach(function(x){var id=+String(x.id).replace(/\D/g,"");if(!id)return;pSeen[id]=1;C.pts[id]=[String(x.phone||"").replace(/\D/g,"").slice(-9),String(x.created_at||"").slice(0,16),String(x.name||x.ar_name||"").replace(/<[^>]*>/g,"").trim().slice(0,60)]});if(pj.data.length<3000)break}
@@ -269,8 +269,19 @@ var daily=C.perf&&C.perf.mode!=="today";
 var o={F:F,daily:daily,meta:{today:Dn.today,last:Dn.last,calLast:Dn.calLast,ms:Dn.ms,lms:Dn.lms,updated:Dn.updated,hcAt:Dn.hcAt},docs:Dn.docs,money:Dn.money.filter(function(r){return r[0]>=F}),cal:cut(Dn.cal).join(";"),sv:svr,sc:cut(Dn.sc).join(";"),nfx:Object.fromEntries(Object.entries(Dn.nfx||{}).filter(function(e){return +e[0]>=F})),nf:Object.fromEntries(Object.entries(Dn.nf||{}).filter(function(e){return +e[0]>=F})),nfcF:(window.__albaFullNfc?0:mStart(mOf(Math.max(0,T0-100)))),nfc:(Dn.nfc||[]).filter(function(r){return r[0]>=(window.__albaFullNfc?0:mStart(mOf(Math.max(0,T0-100))))}).map(function(r){return r.join(",")}).join(";"),DAYS:x.DAYS,funnel:sl(Dn.funnel),funnelX:sl(Dn.funnelX),perf:C.perf};
 if(daily){o.sched=Dn.sched;o.subs=Dn.subs;o.rfl=Dn.rfl}
 /* full Bevatel funnel + metrics: after a Bevatel re-read, or when asked (window.__albaFullB) */if(Dn.funnelB){var FB=Dn.funnelB;o.funnelB={pd:FB.pd,existing:FB.existing,imports:FB.imports,first:FB.first,at:FB.at,tot:FB.tot,dup:FB.dup,nph:FB.nph,bvTotal:C.bcTot||null,bvNoPhone:C.bcNoPh||0,bvAt:C.bcAt||0,rows:FB.rows.map(function(r){return [r[0],"",""].concat(r.slice(3))})};o.bvm=Dn.bvm}
+/* 22 Dec (hridya): match check after every refresh. NINEHEALTH totals for the last 7 days, read fresh, must equal what the dashboard shows.
+   2 extra requests, same queue (one at a time, 1.5 s apart). On a mismatch the next run re-reads the last 7 days by itself. */
+if(!A429){try{var R0=Math.max(0,T0-6),Rr={at:Date.now(),from:R0,to:T0};
+ var rs=await post("/reports/json/finances/stats/0",{quick_type:"",filter_range:ds(R0)+" to "+ds(T0),doctor_id:0,service_id:0});var rst=rs.stats||{};
+ var dc=0;Dn.money.forEach(function(r){if(r[0]>=R0&&r[0]<=T0)dc+=r[3]||0});var cc=0;for(var dd=R0;dd<=T0;dd++){var vv=C.tot[dd];if(vv)cc+=vv[0]}
+ Rr.money=[Math.round(num(rst.collection)),Math.round(cc)];Rr.rows=Math.round(dc);
+ var pq2=new URLSearchParams({draw:1,start:0,length:3000,from:ds(R0),to:ds(T0+1),branch_id:""});["id","name","phone","created_at"].forEach(function(c,i){pq2.append("columns["+i+"][data]",c)});
+ var pj2=await (await af("/admin/new-patients?"+pq2,{headers:{"X-Requested-With":"XMLHttpRequest","Accept":"application/json"},credentials:"same-origin"})).json();
+ var nN=(pj2.data||[]).filter(function(x){var c=String(x.created_at||"").slice(0,10);return c>=ds(R0)&&c<=ds(T0)}).length,dN=0;Object.keys(Dn.nf||{}).forEach(function(k){if(+k>=R0&&+k<=T0)(Dn.nf[k]||[]).forEach(function(v){dN+=+v||0})});
+ Rr.files=[nN,dN];Rr.ok=Math.abs(Rr.money[0]-Rr.money[1])<=1&&nN===dN;
+ if(!Rr.ok){C.chkDay=null;save(C)}o.recon=Rr;window.__recon=Rr}catch(e){o.recon={err:String(e).slice(0,80),at:Date.now()};window.__recon=o.recon}}
 var js=JSON.stringify(o);var gz=new Blob([js]).stream().pipeThrough(new CompressionStream("gzip"));var buf=new Uint8Array(await new Response(gz).arrayBuffer());var bin="";for(var i=0;i<buf.length;i+=8192)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+8192));
 var b=btoa(bin),N=Math.ceil(b.length/18000),stamp=String(Date.now());window.__autoB=b;window.__autoN=N;
 window.__autoShow=function(k){document.body.innerHTML="<article><p>ALBAX"+stamp+"_"+k+"_"+N+"X"+b.slice(k*18000,(k+1)*18000)+"XALBAEND</p></article>"};
-window.__autoSt="DONE chunks="+N+" raw="+js.length+" mode="+(C.perf&&C.perf.mode)+" took="+(C.perf&&C.perf.s)+"s updated="+Dn.updated+" requests="+ANUM+KEPT;
+window.__autoSt="DONE chunks="+N+" raw="+js.length+" mode="+(C.perf&&C.perf.mode)+" took="+(C.perf&&C.perf.s)+"s updated="+Dn.updated+" requests="+ANUM+KEPT+(window.__recon?" match="+(window.__recon.ok?"OK":"MISMATCH "+JSON.stringify(window.__recon)):"");
 }catch(e){window.__autoSt="ERR "+(e&&e.message||e)}})();"started"
