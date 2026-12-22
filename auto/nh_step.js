@@ -119,10 +119,12 @@ async function run(firstOpen){
     Object.keys(agg2).forEach(function(k){var p=k.split("\u0001");(C.sv[p[0]]=C.sv[p[0]]||[]).push([+p[1],String(p[2]),String(p[3]),agg2[k]])});
     C.svM[mo3]=1}
    prog("svc",1);e1();
-   var e2=tm("patients");C.pts=C.pts||{};var pK=Object.keys(C.pts),pFrom=pK.length&&!pK.some(function(id){return String(C.pts[id][1]).length<16})?ds(Math.max(0,from-3)):"2015-01-01";
+   var e2=tm("patients");C.pts=C.pts||{};var pK=Object.keys(C.pts),pFrom=pK.length&&!pK.some(function(id){return String(C.pts[id][1]).length<16})?(window.__ptsFrom||ds(Math.max(0,from-3))):"2015-01-01",pSeen={},pOk=1;
    for(var ps=0;ps<60000;ps+=3000){prog("pts",ps/30000,"New patient files");var pq=new URLSearchParams({draw:1,start:ps,length:3000,from:pFrom,to:ds(T+1),branch_id:""});["id","name","phone","created_at"].forEach(function(c,i){pq.append("columns["+i+"][data]",c)});
-    var pj=await (await af("/admin/new-patients?"+pq,{headers:{"X-Requested-With":"XMLHttpRequest","Accept":"application/json"},credentials:"same-origin"})).json();if(!pj.data)break;
-    pj.data.forEach(function(x){var id=+String(x.id).replace(/\D/g,"");if(!id)return;C.pts[id]=[String(x.phone||"").replace(/\D/g,"").slice(-9),String(x.created_at||"").slice(0,16),String(x.name||x.ar_name||"").replace(/<[^>]*>/g,"").trim().slice(0,60)]});if(pj.data.length<3000)break}
+    var pj=await (await af("/admin/new-patients?"+pq,{headers:{"X-Requested-With":"XMLHttpRequest","Accept":"application/json"},credentials:"same-origin"})).json();if(!pj.data){pOk=0;break}
+    pj.data.forEach(function(x){var id=+String(x.id).replace(/\D/g,"");if(!id)return;pSeen[id]=1;C.pts[id]=[String(x.phone||"").replace(/\D/g,"").slice(-9),String(x.created_at||"").slice(0,16),String(x.name||x.ar_name||"").replace(/<[^>]*>/g,"").trim().slice(0,60)]});if(pj.data.length<3000)break}
+   /* 22 Dec: files deleted in NINEHEALTH (e.g. 270 test/hack files of 19 Dec) must leave the cache too */
+   if(pOk&&Object.keys(pSeen).length){var pDel=0;Object.keys(C.pts).forEach(function(id){var cd=String(C.pts[id][1]).slice(0,10);if(cd>=pFrom&&cd<ds(T+1)&&!pSeen[id]){delete C.pts[id];pDel++}});window.__ptsDel=pDel}
    prog("pts",1);e2();
    /* care subscriptions: at most once an hour, all plans at the same time */
    var e3=tm("subscriptions");
