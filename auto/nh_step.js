@@ -279,6 +279,9 @@ if(!A429){try{var R0=Math.max(0,T0-6),Rr={at:Date.now(),from:R0,to:T0};
  var pj2=await (await af("/admin/new-patients?"+pq2,{headers:{"X-Requested-With":"XMLHttpRequest","Accept":"application/json"},credentials:"same-origin"})).json();
  var nN=(pj2.data||[]).filter(function(x){var c=String(x.created_at||"").slice(0,10);return c>=ds(R0)&&c<=ds(T0)}).length,dN=0;Object.keys(Dn.nf||{}).forEach(function(k){if(+k>=R0&&+k<=T0)(Dn.nf[k]||[]).forEach(function(v){dN+=+v||0})});
  Rr.files=[nN,dN];Rr.ok=Math.abs(Rr.money[0]-Rr.money[1])<=1&&nN===dN;
+ /* 23 Dec: payments keep arriving TODAY while the run goes on (a daily re-read takes ~13 min), so NINEHEALTH's 7-day total can be a little higher than ours
+    only because of today. If files match and only money differs, read the past 6 days alone (1 extra request): if those match, the check passes ("today live"). */
+ if(!Rr.ok&&nN===dN&&Rr.money[0]>Rr.money[1]&&T0>R0){var rp=await post("/reports/json/finances/stats/0",{quick_type:"",filter_range:ds(R0)+" to "+ds(T0-1),doctor_id:0,service_id:0});var pc=0;for(var dd2=R0;dd2<T0;dd2++){var v2=C.tot[dd2];if(v2)pc+=v2[0]}var pn=Math.round(num((rp.stats||{}).collection));Rr.past=[pn,Math.round(pc)];if(Math.abs(pn-pc)<=1){Rr.ok=true;Rr.todayLive=Rr.money[0]-Rr.money[1]}}
  if(!Rr.ok){C.chkDay=null;save(C)}o.recon=Rr;window.__recon=Rr}catch(e){o.recon={err:String(e).slice(0,80),at:Date.now()};window.__recon=o.recon}}
 var js=JSON.stringify(o);var gz=new Blob([js]).stream().pipeThrough(new CompressionStream("gzip"));var buf=new Uint8Array(await new Response(gz).arrayBuffer());var bin="";for(var i=0;i<buf.length;i+=8192)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+8192));
 var b=btoa(bin),N=Math.ceil(b.length/18000),stamp=String(Date.now());window.__autoB=b;window.__autoN=N;
