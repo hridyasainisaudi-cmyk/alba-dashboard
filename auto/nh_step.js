@@ -234,7 +234,7 @@ function build(){
     var cls=0;if(pid&&hasPA){var bks=PA[pid]||[],came=-1,ns=0,up=0;bks.forEach(function(b){if(b[0]<d)return;if([4,5,7,8].indexOf(b[1])>=0){if(came<0||b[0]<came)came=b[0]}else if(b[1]===6)ns=1;else if((b[1]===1||b[1]===2)&&b[0]>=T)up=1});vd=came;cls=came>=0?1:ns?2:up?3:0}
     if(pid){if(!hasPA){var v=(C.vis||{})[pid];if(v!=null&&v>=d)vd=v}(payBy[pid]||[]).forEach(function(x){if(x[0]>=d){paid+=x[1];if(pd<0||x[0]<pd)pd=x[0]}})}
     var scd=HS[ph];if(scd){srcD[d]=srcD[d]||{};srcD[d][scd]=(srcD[d][scd]||0)+1}
-    rowsF.push([d,p?p[2]:c[2],c[0],pid,fd,vd,paid,pd,cls,hr(c[1])])});
+    rowsF.push([d,p?p[2]:c[2],c[0],pid,fd,vd,paid,pd,cls,hr(c[1]),scd||""])});
    var pdx={};Object.keys(perDay).forEach(function(d){if(!imp[d])pdx[d]=perDay[d]});
    return {pd:pdx,rows:rowsF,existing:existing,exH:exH,srcD:srcD,imports:imp,tot:tot,dup:dup,nph:nph,first:Math.min.apply(null,Object.keys(perDay).map(Number).filter(function(x){return !imp[x]}).concat([T])),at:at||0}};
   if(C.hc)D.funnel=fun(C.hc,C.hcAt);if(C.bc)D.funnelB=fun(C.bc,C.bcAt,1);
