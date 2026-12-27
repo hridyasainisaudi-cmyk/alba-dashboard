@@ -226,16 +226,16 @@ function build(){
    if(1){var fst={};list.forEach(function(c){var ph=String(c[0]).replace(/\D/g,"").slice(-9);if(ph.length<9){nph++;return}if(!fst[ph]||String(c[1])<String(fst[ph][1]))fst[ph]=c});list=Object.keys(fst).map(function(k){return fst[k]});dup=tot-nph-list.length}
    var perDay={};list.forEach(function(c){var d=di(c[1]);perDay[d]=(perDay[d]||0)+1});
    var imp={};if(!bv&&!noImp)Object.keys(perDay).forEach(function(d){if(perDay[d]>500)imp[d]=perDay[d]});
-   var rowsF=[],existing={};
+   var rowsF=[],existing={},exH={},hr=function(s){var h=parseInt(String(s).slice(11,13),10);return isNaN(h)?-1:h};/* 27 Dec (hridya): contact hour (Riyadh) for the hour-by-hour view of a day */
    list.forEach(function(c){var d=di(c[1]);if(imp[d])return;var ph=String(c[0]).replace(/\D/g,"").slice(-9);if(ph.length<9)return;var pl=byPh[ph]||[];
-    if(pl.some(function(p){return befC(p[3],c[1])})){existing[d]=(existing[d]||0)+1;return}
+    if(pl.some(function(p){return befC(p[3],c[1])})){existing[d]=(existing[d]||0)+1;if(d>=T-45){var hh=hr(c[1]);if(hh>=0)(exH[d]=exH[d]||[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0])[hh]++}return}
     var p=pl.filter(function(p){return !befC(p[3],c[1])}).sort(function(a,b){return a[1]-b[1]})[0];
     var pid=p?p[0]:0,fd=p?p[1]:-1,vd=-1,paid=0,pd=-1;
     var cls=0;if(pid&&hasPA){var bks=PA[pid]||[],came=-1,ns=0,up=0;bks.forEach(function(b){if(b[0]<d)return;if([4,5,7,8].indexOf(b[1])>=0){if(came<0||b[0]<came)came=b[0]}else if(b[1]===6)ns=1;else if((b[1]===1||b[1]===2)&&b[0]>=T)up=1});vd=came;cls=came>=0?1:ns?2:up?3:0}
     if(pid){if(!hasPA){var v=(C.vis||{})[pid];if(v!=null&&v>=d)vd=v}(payBy[pid]||[]).forEach(function(x){if(x[0]>=d){paid+=x[1];if(pd<0||x[0]<pd)pd=x[0]}})}
-    rowsF.push([d,p?p[2]:c[2],c[0],pid,fd,vd,paid,pd,cls])});
+    rowsF.push([d,p?p[2]:c[2],c[0],pid,fd,vd,paid,pd,cls,hr(c[1])])});
    var pdx={};Object.keys(perDay).forEach(function(d){if(!imp[d])pdx[d]=perDay[d]});
-   return {pd:pdx,rows:rowsF,existing:existing,imports:imp,tot:tot,dup:dup,nph:nph,first:Math.min.apply(null,Object.keys(perDay).map(Number).filter(function(x){return !imp[x]}).concat([T])),at:at||0}};
+   return {pd:pdx,rows:rowsF,existing:existing,exH:exH,imports:imp,tot:tot,dup:dup,nph:nph,first:Math.min.apply(null,Object.keys(perDay).map(Number).filter(function(x){return !imp[x]}).concat([T])),at:at||0}};
   if(C.hc)D.funnel=fun(C.hc,C.hcAt);if(C.bc)D.funnelB=fun(C.bc,C.bcAt,1);
   var allC=(C.hc||[]).concat(C.bc||[]),cDay={};(C.hc||[]).forEach(function(c){var d=di(c[1]);cDay[d]=(cDay[d]||0)+1});/* only the Hatif bulk import (12 Sep) is left out; the Bevatel 15 Apr import is split into old/new like other days */
   var firstC={},anyC={};allC.forEach(function(c){var ph=String(c[0]).replace(/\D/g,"").slice(-9);if(ph.length<9)return;var d=di(c[1]);anyC[ph]=1;if(cDay[d]>500)return;if(!firstC[ph]||String(c[1])<String(firstC[ph][1]))firstC[ph]=c});
@@ -264,11 +264,11 @@ else if(!C.at||Date.now()-C.at>120000)throw new Error("NINEHEALTH refresh did no
 var x=build(),Dn=x.D,T0=Dn.today,ms7=mStart(mOf(Math.max(0,T0-7))),F=ms7;
 var cut=function(s){return (s||"").split(";").filter(function(r){return r&&+r.split(",")[0]>=F})};
 var svr=cut(Dn.sv).map(function(r){var p=r.split(",");return [p[0],p[1],Dn.svNames[+p[2]],Dn.codes[+p[3]][0],Dn.codes[+p[3]][1],p[4]]});
-var sl=function(Fu){if(!Fu)return null;return {uniq:Fu.uniq||null,pd:Fu.pd,existing:Fu.existing,imports:Fu.imports,first:Fu.first,at:Fu.at,full:1,tot:Fu.tot,dup:Fu.dup,nph:Fu.nph,rows:Fu.rows.map(function(r){return [r[0],"",""].concat(r.slice(3))})}};
+var sl=function(Fu){if(!Fu)return null;return {uniq:Fu.uniq||null,pd:Fu.pd,existing:Fu.existing,exH:Fu.exH||{},imports:Fu.imports,first:Fu.first,at:Fu.at,full:1,tot:Fu.tot,dup:Fu.dup,nph:Fu.nph,rows:Fu.rows.map(function(r){return [r[0],"",""].concat(r.slice(3))})}};
 var daily=C.perf&&C.perf.mode!=="today";
 var o={F:F,daily:daily,meta:{today:Dn.today,last:Dn.last,calLast:Dn.calLast,ms:Dn.ms,lms:Dn.lms,updated:Dn.updated,hcAt:Dn.hcAt},docs:Dn.docs,money:Dn.money.filter(function(r){return r[0]>=F}),cal:cut(Dn.cal).join(";"),sv:svr,sc:cut(Dn.sc).join(";"),nfx:Object.fromEntries(Object.entries(Dn.nfx||{}).filter(function(e){return +e[0]>=F})),nf:Object.fromEntries(Object.entries(Dn.nf||{}).filter(function(e){return +e[0]>=F})),nfcF:(window.__albaFullNfc?0:mStart(mOf(Math.max(0,T0-100)))),nfc:(Dn.nfc||[]).filter(function(r){return r[0]>=(window.__albaFullNfc?0:mStart(mOf(Math.max(0,T0-100))))}).map(function(r){return r.join(",")}).join(";"),DAYS:x.DAYS,funnel:sl(Dn.funnel),funnelX:sl(Dn.funnelX),perf:C.perf};
 if(daily){o.sched=Dn.sched;o.subs=Dn.subs;o.rfl=Dn.rfl}
-/* full Bevatel funnel + metrics: after a Bevatel re-read, or when asked (window.__albaFullB) */if(Dn.funnelB){var FB=Dn.funnelB;o.funnelB={pd:FB.pd,existing:FB.existing,imports:FB.imports,first:FB.first,at:FB.at,tot:FB.tot,dup:FB.dup,nph:FB.nph,bvTotal:C.bcTot||null,bvNoPhone:C.bcNoPh||0,bvAt:C.bcAt||0,rows:FB.rows.map(function(r){return [r[0],"",""].concat(r.slice(3))})};o.bvm=Dn.bvm}
+/* full Bevatel funnel + metrics: after a Bevatel re-read, or when asked (window.__albaFullB) */if(Dn.funnelB){var FB=Dn.funnelB;o.funnelB={pd:FB.pd,existing:FB.existing,exH:FB.exH||{},imports:FB.imports,first:FB.first,at:FB.at,tot:FB.tot,dup:FB.dup,nph:FB.nph,bvTotal:C.bcTot||null,bvNoPhone:C.bcNoPh||0,bvAt:C.bcAt||0,rows:FB.rows.map(function(r){return [r[0],"",""].concat(r.slice(3))})};o.bvm=Dn.bvm}
 /* 22 Dec (hridya): match check after every refresh. NINEHEALTH totals for the last 7 days, read fresh, must equal what the dashboard shows.
    2 extra requests, same queue (one at a time, 1.5 s apart). On a mismatch the next run re-reads the last 7 days by itself. */
 if(!A429){try{var R0=Math.max(0,T0-6),Rr={at:Date.now(),from:R0,to:T0};
