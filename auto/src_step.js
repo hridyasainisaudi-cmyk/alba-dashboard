@@ -22,6 +22,7 @@ if(a){var u=String(a.adReferral.sourceUrl||"");code=/instagram\./i.test(u)?"ig":
 else{var tx=ev.filter(function(e){return e.direction==1}).map(function(e){return e.body||""}).join(" ");var m=tx.match(/ALBA-([A-Z]+)/i);if(m){var g=m[1].toUpperCase();code=g=="WEB"?"web":/^G/.test(g)?"google":/^SN/.test(g)?"snap":/^ME/.test(g)?"meta":/^T/.test(g)?"tiktok":/^IG|^INS/.test(g)?"ig":/^F/.test(g)?"fb":/^X$|^TW/.test(g)?"x":/^Y/.test(g)?"yt":/^L/.test(g)?"li":"web"}}
 SC[cid]=[need[cid],code||(fe&&fe.sourceType==1?"call":"wa"),2]}
 /* 29 Dec (hridya: how many leads came by WhatsApp): the Hatif channel holds calls (sourceType 1) and WhatsApp messages (sourceType 2). The FIRST event decides: call -> "call", WhatsApp -> "wa" (unless an ad card or link tag gave a platform). Entries cached before this ([day,""] or [day,"wa"] without the 3rd flag) are read again once. */
+if(chs.length)RC.forEach(function(c){if(!map[c[0]]&&SC[c[0]])SC[c[0]]=[c[1],c[2],2]});/* chat not found: keep code, do not re-check every run */
 var cut=new Date(now-120*864e5).toISOString().slice(0,10);for(var x in SC)if(SC[x][0]<cut)delete SC[x];
 localStorage.setItem("albaSrcV1",JSON.stringify(SC));
 var cut45=new Date(now-45*864e5).toISOString().slice(0,10),R={},RP={};for(var x in SC){var v=SC[x];if(v[0]<cut45)continue;v=[v[0],v[1]||"wa"];R[v[0]]=R[v[0]]||{};R[v[0]][v[1]]=(R[v[0]][v[1]]||0)+1;if(PH[x])RP[PH[x]]=v[1]}
