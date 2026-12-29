@@ -195,7 +195,7 @@ function build(){
  Object.keys(C.tot).forEach(function(d){var i=+d,t=C.tot[d],l=linked[i]||[0,0,0,0,0],uc=t[0]-l[1]-l[2]-l[3],uf=t[1]-l[4];if(uc<1&&uf<1)return;uc=Math.max(0,uc);uf=Math.max(0,uf);var sh=P.filter(function(p){return p[0]<=i&&i<=p[1]})[0][2];
   [0,1,2].forEach(function(k){if(sh[k])rows.push([i,k+1,0,Math.round(uc*sh[k]),Math.round(uf*sh[k])])})});
  /* 29 Dec (hridya/owner): branch split for today and yesterday must equal NINEHEALTH's own branch totals (a doctor's money can be taken at another branch than his calendar). Day total unchanged; a no-doctor row per branch carries the difference. */
- [[T,"today"],[T-1,"yesterday"]].forEach(function(p){var i=p[0],d=C.dash[p[1]];if(!d)return;var dt=d[0]+d[1]+d[2];if(!dt)return;var s=[0,0,0];rows.forEach(function(r){if(r[0]===i&&r[1]>=1&&r[1]<=3)s[r[1]-1]+=r[3]});var tot=s[0]+s[1]+s[2];if(!tot)return;
+ [[T,"today"],[T-1,"yesterday"]].forEach(function(p){var i=p[0],d=C.dash[p[1]];if(!d)return;var dt=d[0]+d[1]+d[2];if(!dt)return;var s=[0,0,0];rows.forEach(function(r){if(r[0]===i&&r[1]>=1&&r[1]<=3&&!r[5])s[r[1]-1]+=r[3]});var tot=s[0]+s[1]+s[2];if(!tot)return;
   [0,1,2].forEach(function(k){var adj=Math.round(d[k]*tot/dt-s[k]);if(adj)rows.push([i,k+1,0,adj,0,0,1])})});
  /* services */
  var svn=[],svm={},codes=[],cm={},sv=[];
