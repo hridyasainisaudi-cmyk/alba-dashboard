@@ -1,7 +1,7 @@
 // Lead platform step (27 Dec, hridya): run on app.hatif.io before the Hatif contacts step. Read-only.
 // For new Hatif contacts (last 2 days) finds their WhatsApp chat, reads the first messages:
 // Meta "Message via ad" card -> ig (instagram.com) / fb (fb.me, facebook.com) / meta (other, e.g. wa.me);
-// prefilled tag (ALBA-WEB) -> web, (ALBA-G...) -> google, (ALBA-SNAP) -> snap, (ALBA-TT) -> tiktok.
+// prefilled tag (ALBA-WEB) -> web, (ALBA-G...) -> google, (ALBA-SNAP) -> snap, (ALBA-TT) -> tiktok, (ALBA-META) -> meta, (ALBA-SEO) -> web.
 // window.__srcPh = {last9phone:code} goes to NINEHEALTH with the Hatif contacts (hash), so nh_step counts platforms on the SAME new contacts as the funnel (F.srcD).
 // Cache in localStorage albaSrcV1 {contactId:[riyadhDay,code]}; result window.__src = {day:{code:n}} (last 45 days).
 window.__srcSt="RUN";(async function(){try{
@@ -19,7 +19,7 @@ var done=0;
 for(var cid in map){if(done>=80)break;var t=await F("/v2/conversations/"+map[cid]+"/timeline?SkipCount=0&MaxResultCount=50");if(!t)continue;done++;
 var ev=Array.isArray(t)?t:(t.items||Object.values(t).find(Array.isArray)||[]);var a=ev.find(function(e){return e.adReferral});var code="";
 if(a){var u=String(a.adReferral.sourceUrl||"");code=/instagram\./i.test(u)?"ig":/fb\.me|facebook\./i.test(u)?"fb":"meta"}
-else{var tx=ev.filter(function(e){return e.direction==1}).map(function(e){return e.body||""}).join(" ");var m=tx.match(/ALBA-([A-Z]+)/i);if(m){var g=m[1].toUpperCase();code=g=="WEB"?"web":/^G/.test(g)?"google":/^SN/.test(g)?"snap":/^T/.test(g)?"tiktok":/^IG|^INS/.test(g)?"ig":/^F/.test(g)?"fb":/^X$|^TW/.test(g)?"x":/^Y/.test(g)?"yt":/^L/.test(g)?"li":"web"}}
+else{var tx=ev.filter(function(e){return e.direction==1}).map(function(e){return e.body||""}).join(" ");var m=tx.match(/ALBA-([A-Z]+)/i);if(m){var g=m[1].toUpperCase();code=g=="WEB"?"web":/^G/.test(g)?"google":/^SN/.test(g)?"snap":/^ME/.test(g)?"meta":/^T/.test(g)?"tiktok":/^IG|^INS/.test(g)?"ig":/^F/.test(g)?"fb":/^X$|^TW/.test(g)?"x":/^Y/.test(g)?"yt":/^L/.test(g)?"li":"web"}}
 SC[cid]=[need[cid],code]}
 var cut=new Date(now-120*864e5).toISOString().slice(0,10);for(var x in SC)if(SC[x][0]<cut)delete SC[x];
 localStorage.setItem("albaSrcV1",JSON.stringify(SC));
