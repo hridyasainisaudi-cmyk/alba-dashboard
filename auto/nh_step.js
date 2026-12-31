@@ -237,7 +237,8 @@ function build(){
     var cls=0;if(pid&&hasPA){var bks=PA[pid]||[],came=-1,ns=0,up=0;bks.forEach(function(b){if(b[0]<d)return;if([4,5,7,8].indexOf(b[1])>=0){if(came<0||b[0]<came)came=b[0]}else if(b[1]===6)ns=1;else if((b[1]===1||b[1]===2)&&b[0]>=T)up=1});vd=came;cls=came>=0?1:ns?2:up?3:0}
     if(pid){if(!hasPA){var v=(C.vis||{})[pid];if(v!=null&&v>=d)vd=v}(payBy[pid]||[]).forEach(function(x){if(x[0]>=d){paid+=x[1];if(pd<0||x[0]<pd)pd=x[0]}})}
     var scd=HS[ph];if(scd){srcD[d]=srcD[d]||{};srcD[d][scd]=(srcD[d][scd]||0)+1}
-    rowsF.push([d,p?p[2]:c[2],c[0],pid,fd,vd,paid,pd,cls,hr(c[1]),scd||""])});
+    var fb=pid?(+((C.pbr||{})[pid])||0):0;if(fb>3)fb=0;/* 31 Dec (hridya): branch view in the Calls box: r[11] = branch of the contact's NINEHEALTH file (1 Alghadeer, 2 Al Rabwah, 3 Al Yasmin, 0 no file/unknown) */
+    rowsF.push([d,p?p[2]:c[2],c[0],pid,fd,vd,paid,pd,cls,hr(c[1]),scd||"",fb])});
    var pdx={};Object.keys(perDay).forEach(function(d){if(!imp[d])pdx[d]=perDay[d]});
    return {pd:pdx,rows:rowsF,existing:existing,exH:exH,srcD:srcD,imports:imp,tot:tot,dup:dup,nph:nph,first:Math.min.apply(null,Object.keys(perDay).map(Number).filter(function(x){return !imp[x]}).concat([T])),at:at||0}};
   if(C.hc)D.funnel=fun(C.hc,C.hcAt);if(C.bc)D.funnelB=fun(C.bc,C.bcAt,1);
@@ -251,7 +252,7 @@ function build(){
     if(fc&&di(fc[1])>d)k=3;else if(older)k=2;else if(!anyC[p[0]])k=1;else k=4}
    (nf[d]=nf[d]||[0,0,0,0,0])[k]++;
    /* 21 Dec (hridya): every new NINEHEALTH file with its group, first-contact day, came, paid (no names/phones) */
-   var cd=cdOf[id]!=null?cdOf[id]:-1,vv=(C.vis||{})[id],cm=(vv!=null&&vv>=d)?1:0,am=0;(payBy[id]||[]).forEach(function(x){if(x[0]>=d)am+=x[1]});nfc.push([d,k,cd,cm,Math.round(am)])});D.nf=nf;D.nfc=nfc}
+   var cd=cdOf[id]!=null?cdOf[id]:-1,vv=(C.vis||{})[id],cm=(vv!=null&&vv>=d)?1:0,am=0;(payBy[id]||[]).forEach(function(x){if(x[0]>=d)am+=x[1]});var nb=+((C.pbr||{})[id])||0;if(nb>3)nb=0;nfc.push([d,k,cd,cm,Math.round(am),nb])});D.nf=nf;D.nfc=nfc}
  if(C.rfl){var seenR={},RL=[];Object.keys(C.rfl).forEach(function(m){C.rfl[m].forEach(function(x){if(!x[0]||seenR[x[0]])return;seenR[x[0]]=1;RL.push([x[0],x[1]?di(x[1]):-1,x[2],x[3],["Alghadeer","Alrabwah","Alyasmeen"].indexOf(x[4])+1,x[5]])})});D.rfl={rows:RL,at:C.rflAt||0}}
  if(C.bm)D.bvm=C.bm;
  try{if(C.pts)D.nfx=nfxBuild(C.pts,C.vis||{},C.pay||{},C.pbr||{},di)}catch(e){console.warn("nfx",e)}
