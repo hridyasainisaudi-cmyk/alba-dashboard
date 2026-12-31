@@ -20,13 +20,15 @@ window.__albaPL=function(p){p=Math.round(p);if(PG.PL===p)return;PG.PL=p;pgShow()
 function st(t,p){g("ao-st").textContent=t;if(p!=null){PG.NINEHEALTH=Math.max(0,Math.min(100,Math.round(p*100)));pgShow()}}
 function pad(n){return String(n).padStart(2,"0")}
 function num(s){return parseFloat(String(s).replace(/[^\d.-]/g,""))||0}
-var now=new Date(),Y=now.getFullYear(),D0=Date.UTC(Y,0,1);
+/* 1 Jan 2027: day numbers keep counting from 1 Jan 2026 (base year), so 2027 days follow 2026 days and the 2026 history stays. Months count on too: 13 = Jan 2027. */
+var now=new Date(),Y=2026,NY=now.getFullYear(),D0=Date.UTC(Y,0,1);
 var di=function(s){return Math.round((Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10))-D0)/864e5)};
 var ds=function(i){return new Date(D0+i*864e5).toISOString().slice(0,10)};
-var T=di(Y+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate())),CM=now.getMonth()+1;
-var mOf=function(i){return new Date(D0+i*864e5).getUTCMonth()+1};
-var mStart=function(m){return di(Y+"-"+pad(m)+"-01")};
-var mEnd=function(m){return m<12?mStart(m+1)-1:di(Y+"-12-31")};
+var ym=function(m){return (Y+Math.floor((m-1)/12))+"-"+pad((m-1)%12+1)+"-01"};
+var mOf=function(i){var d=new Date(D0+i*864e5);return (d.getUTCFullYear()-Y)*12+d.getUTCMonth()+1};
+var mStart=function(m){return di(ym(m))};
+var mEnd=function(m){return mStart(m+1)-1};
+var T=di(NY+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate())),CM=mOf(T),YS=di(NY+"-01-01");
 var tok=(document.querySelector('meta[name="csrf-token"]')||{}).content||"";
 function post(u,o){return af(u,{method:"POST",credentials:"same-origin",headers:{"X-CSRF-TOKEN":tok,"X-Requested-With":"XMLHttpRequest","Content-Type":"application/x-www-form-urlencoded; charset=UTF-8","Accept":"application/json"},body:new URLSearchParams(o)}).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()})}
 function get(u){return af(u,{credentials:"same-origin",headers:{"Accept":"application/json"}}).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()})}
@@ -76,11 +78,11 @@ async function run(firstOpen){
   /* ---- chain A: calendar, then money ---- */
   async function chainA(){
    var e1=tm("calendar");
-   C.ev={};C.vis=C.vis||{};C.pbr=C.pbr||{};if(!C.scV){C.bk={};C.vd={};C.lv={}}C.bk=C.bk||{};C.vd=C.vd||{};C.lv=C.lv||{};C.pad=C.pad||{};var calFrom=(C.visV&&C.pbrV&&C.scV&&C.paV)?fromM:1;var months=[];for(var mo=calFrom;mo<=Math.min(12,CM+1);mo++)months.push(mo);
-   await pool2(months,async function(mo){var s=Y+"-"+pad(mo)+"-01",e=mo<12?Y+"-"+pad(mo+1)+"-01":(Y+1)+"-01-01";var r=await Promise.all([get("/reception/calendar/get/data/events?start="+s+"&end="+e),get("/reception/calendar/get/data/resources?start="+s+"&end="+e)]);
+   C.ev={};C.vis=C.vis||{};C.pbr=C.pbr||{};if(!C.scV){C.bk={};C.vd={};C.lv={}}C.bk=C.bk||{};C.vd=C.vd||{};C.lv=C.lv||{};C.pad=C.pad||{};var calFrom=(C.visV&&C.pbrV&&C.scV&&C.paV)?fromM:1;var months=[];for(var mo=calFrom;mo<=CM+1;mo++)months.push(mo);
+   await pool2(months,async function(mo){var s=ym(mo),e=ym(mo+1);var r=await Promise.all([get("/reception/calendar/get/data/events?start="+s+"&end="+e),get("/reception/calendar/get/data/resources?start="+s+"&end="+e)]);
     var names={};r[1].forEach(function(x){names[x.id]=String(x.title||"")});
     for(var d=mStart(mo);d<=mEnd(mo);d++){delete C.cal[d];delete C.bk[d];delete C.pad[d]}
-    var agg={};r[0].forEach(function(ev){var day=String(ev.start).slice(0,10);if(day.slice(0,4)!=String(Y))return;var i=di(day),st0=String(ev.start).slice(11,16),en=String(ev.end||"").slice(11,16),mins=en?((+en.slice(0,2))*60+ +en.slice(3))-((+st0.slice(0,2))*60+ +st0.slice(3)):30;var k=i+"|"+ev.branch_id+"|"+ev.d_id+"|"+ev.cl_id;var o=agg[k]||(agg[k]=[0,0,0,0]);o[0]++;o[1]+=Math.max(0,mins);if(ev.status==6)o[2]++;if(ev.status==5)o[3]++;var nm=(names[ev.resourceId]||"").split("/")[0].trim();if(nm&&!C.docs[ev.d_id])C.docs[ev.d_id]=nm;
+    var agg={};r[0].forEach(function(ev){var day=String(ev.start).slice(0,10);if(!/^\d{4}-\d\d-\d\d$/.test(day)||di(day)<0)return;var i=di(day),st0=String(ev.start).slice(11,16),en=String(ev.end||"").slice(11,16),mins=en?((+en.slice(0,2))*60+ +en.slice(3))-((+st0.slice(0,2))*60+ +st0.slice(3)):30;var k=i+"|"+ev.branch_id+"|"+ev.d_id+"|"+ev.cl_id;var o=agg[k]||(agg[k]=[0,0,0,0]);o[0]++;o[1]+=Math.max(0,mins);if(ev.status==6)o[2]++;if(ev.status==5)o[3]++;var nm=(names[ev.resourceId]||"").split("/")[0].trim();if(nm&&!C.docs[ev.d_id])C.docs[ev.d_id]=nm;
      if(ev.p_id&&ev.status!=6)C.pbr[ev.p_id]=+ev.branch_id;var sst=+ev.status,spid=+ev.p_id||0;/* 10 Dec rule 6: every booking per patient for the funnel (came 4/5/7/8, no show 6, upcoming 1/2) */if(spid&&[1,2,4,5,6,7,8].indexOf(sst)>=0)(C.pad[i]=C.pad[i]||[]).push([spid,sst]);if([2,4,5,6,7].indexOf(sst)>=0)(C.bk[i]=C.bk[i]||[]).push([+ev.d_id||0,spid,sst,Math.max(0,mins)]);if(spid&&(sst===4||sst===5||sst===7)){if(C.vd[spid]==null||C.vis[spid]==null||i<=C.vis[spid])C.vd[spid]=+ev.d_id||0;if(C.lv[spid]==null||i>C.lv[spid])C.lv[spid]=i}
      if((ev.status==4||ev.status==5||ev.status==7)&&ev.p_id){var pv=C.vis[ev.p_id];if(pv==null||i<pv)C.vis[ev.p_id]=i}
      if(i===T||i===T+1){(C.ev[i]=C.ev[i]||[]).push([+ev.branch_id,names[ev.resourceId]||"",String(ev.start).slice(11,16),en,+ev.status,ev.resourceId,+ev.d_id,+ev.cl_id])}});
@@ -144,7 +146,7 @@ async function run(firstOpen){
    prog("pay",1);e4();
    var e5=tm("refunds");
    try{C.rfl=C.rfl||{};var strip=function(v){return String(v==null?"":v).replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim()};
-    for(var rm=1;rm<=CM;rm++){if(C.rfl[rm]&&(rm<CM-1||(!daily&&rm<CM)))continue;var ra=ds(mStart(rm)),rb=rm<12?ds(mStart(rm+1)):ds(mEnd(rm));prog("rf",rm/CM,"Refunds");
+    for(var rm=1;rm<=CM;rm++){if(C.rfl[rm]&&(rm<CM-1||(!daily&&rm<CM)))continue;var ra=ds(mStart(rm)),rb=ds(mStart(rm+1));prog("rf",rm/CM,"Refunds");
      var rq=new URLSearchParams({draw:1,start:0,length:500,quick_type:"",filter_range:ra+" to "+rb,doctor_id:0,service_id:0});
      var rj=await (await af("/reports/refund-reports/table?"+rq,{headers:{"X-Requested-With":"XMLHttpRequest","Accept":"application/json"},credentials:"same-origin"})).json();
      C.rfl[rm]=(rj.data||[]).map(function(r){var c=strip(r[0]);return [(c.match(/RF\d+/)||[""])[0],(c.match(/\d{4}-\d\d-\d\d/)||[""])[0],strip(r[1]).replace(/^Dr\.?\s*/,""),num(strip(r[4])),strip(r[7]).replace("Alba ",""),strip(r[8])]})}
@@ -152,7 +154,7 @@ async function run(firstOpen){
    prog("rf",1);e5()}
   await Promise.all([chainA(),chainB()]);
   /* NINEHEALTH's own branch totals (one call each), used to split money that has no doctor */
-  var e6=tm("branchTotals"),qs=["today","yesterday","last_7_days","this_month","this_year"],dr=await Promise.all(qs.map(function(x){return post("/admin/getTotalProdAndColl",{quick_type:x})}));
+  var e6=tm("branchTotals");/* 1 Jan 2027: keep the last full-year branch totals (read on the last run of that year) for older days */if(C.dash&&C.dash.this_year&&C.dashY!==NY){C.dash["y"+(NY-1)]=C.dash.this_year;C.dashY=NY}var qs=["today","yesterday","last_7_days","this_month","this_year"],dr=await Promise.all(qs.map(function(x){return post("/admin/getTotalProdAndColl",{quick_type:x})}));
   qs.forEach(function(x,i){var bi=dr[i].branches_info||{};C.dash[x]=[1,2,3].map(function(b){return num(bi["total_coll_branch_"+b])})});e6();
   var secs=Math.round((Date.now()-t00)/1000);
   if(A429)throw new Error("ALBA429");
@@ -191,7 +193,7 @@ function build(){
  /* money with no doctor: split by Alba's own branch totals for the matching period */
  var lsum=function(a,b){var s=[0,0,0];for(var i=a;i<=b;i++){var l=linked[i];if(l){s[0]+=l[1];s[1]+=l[2];s[2]+=l[3]}}return s};
  var share=function(key,a,b){var d=C.dash[key]||[0,0,0],l=lsum(a,b),v=[0,1,2].map(function(k){return Math.max(0,d[k]-l[k])}),t=v[0]+v[1]+v[2];if(!t){var L=l[0]+l[1]+l[2]||1;return [l[0]/L,l[1]/L,l[2]/L]}return v.map(function(x){return x/t})};
- var ms=mStart(CM),P=[[T,T,share("today",T,T)],[T-1,T-1,share("yesterday",T-1,T-1)],[T-7,T-2,share("last_7_days",T-7,T-1)],[ms,T-8,share("this_month",ms,T)],[0,T,share("this_year",0,T)]];
+ var ms=mStart(CM),P=[[T,T,share("today",T,T)],[T-1,T-1,share("yesterday",T-1,T-1)],[T-7,T-2,share("last_7_days",T-7,T-1)],[ms,T-8,share("this_month",ms,T)],[YS,T,share("this_year",YS,T)]];for(var yy=NY-1;yy>=Y;yy--){var ya=di(yy+"-01-01"),yb=di((yy+1)+"-01-01")-1;P.push([ya,yb,C.dash["y"+yy]?share("y"+yy,ya,yb):share("this_year",YS,T)])}
  Object.keys(C.tot).forEach(function(d){var i=+d,t=C.tot[d],l=linked[i]||[0,0,0,0,0],uc=t[0]-l[1]-l[2]-l[3],uf=t[1]-l[4];if(uc<1&&uf<1)return;uc=Math.max(0,uc);uf=Math.max(0,uf);var sh=P.filter(function(p){return p[0]<=i&&i<=p[1]})[0][2];
   [0,1,2].forEach(function(k){if(sh[k])rows.push([i,k+1,0,Math.round(uc*sh[k]),Math.round(uf*sh[k])])})});
  /* 29 Dec (hridya/owner): branch split for today and yesterday must equal NINEHEALTH's own branch totals (a doctor's money can be taken at another branch than his calendar). Day total unchanged; a no-doctor row per branch carries the difference. */
